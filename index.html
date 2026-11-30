@@ -1173,25 +1173,7 @@ document.getElementById("miniBar").addEventListener("click", function() { switch
 document.getElementById("miniPlayBtn").addEventListener("click", function(e) { e.stopPropagation(); togglePlay(); });
 seekBar.oninput = function() { if (activeMedia.duration) activeMedia.currentTime = (seekBar.value / 100) * activeMedia.duration; };
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js");
 
-  navigator.serviceWorker.addEventListener("message", function(event) {
-    if (event.data && event.data.type === "SHARED_MEDIA" && event.data.file) {
-      const file = event.data.file;
-      const fileURL = URL.createObjectURL(file);
-      const isVideo = file.type.startsWith("video/");
-      const player = isVideo
-        ? (document.querySelector("video") || document.querySelector("audio"))
-        : (document.querySelector("audio") || document.querySelector("video"));
-
-      if (player) {
-        player.src = fileURL;
-        player.play().catch(function(err) { console.log(err); });
-      }
-    }
-  });
-}
 
 setupLogo(); initSavedData(); initDatabase(); mergeAndDraw(); fetchUserRepos(true); setupFileLaunchHandler();
 </script>
