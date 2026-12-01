@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>VIBE Music</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#10B981">
+<meta name="theme-color" content="#06090E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -631,21 +633,22 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   display: none;
 }
 
-/* Floating Glass Mini Player */
+/* Floating Glass Mini Player with Prev / Play / Next */
 .mini-bar {
   position: fixed;
   bottom: 72px;
   left: 12px;
   right: 12px;
-  background: rgba(13, 34, 28, 0.88);
+  background: rgba(13, 34, 28, 0.92);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(52, 211, 153, 0.45);
   border-radius: 18px;
-  padding: 9px 14px;
+  padding: 8px 12px;
   display: none;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   z-index: 90;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.55);
 }
@@ -657,8 +660,28 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-main);
-  padding-right: 10px;
+  padding-right: 4px;
 }
+.mini-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.mini-sub-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mini-sub-btn:active { transform: scale(0.9); }
 .mini-btn {
   background: linear-gradient(135deg, #10B981, #06B6D4);
   color: #031911;
@@ -672,7 +695,9 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+  cursor: pointer;
 }
+.mini-btn:active { transform: scale(0.9); }
 
 /* Bottom Navigation Bar */
 .bottom-nav {
@@ -814,7 +839,7 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
 
   <div class="box">
     <div class="sec-title"><span>2. Upload MP3 to GitHub Cloud</span></div>
-    <span class="lbl">Select Repository:</span>
+    <span class="lbl">Select Music Repository:</span>
     <select id="uploadRepoSelect"></select>
     <input type="file" id="ghFile" accept="audio/*" style="color:#E2E8F0; width:100%; margin-bottom:8px;">
     <button class="full-btn" id="ghUploadBtn">Upload MP3 to Selected Repo</button>
@@ -864,20 +889,20 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
       </div>
     </div>
 
-    <button class="sheet-item" data-acc="acc-newrepo"><span>📁 Create New Repository</span><span>▾</span></button>
+    <button class="sheet-item" data-acc="acc-newrepo"><span>📁 Create New Music Repository</span><span>▾</span></button>
     <div id="acc-newrepo" class="acc-panel">
-      <span class="lbl">New Repository Name (Unlock Token first):</span>
+      <span class="lbl">New Repo Name (Auto-adds '-songs' if needed):</span>
       <div style="display:flex; gap:6px;">
-        <input type="text" id="newRepoName" placeholder="e.g. My-songs-2" style="margin-bottom:0;">
+        <input type="text" id="newRepoName" placeholder="e.g. Telugu-songs" style="margin-bottom:0;">
         <button class="full-btn" id="createRepoBtn" style="width:auto; margin-top:0; padding:0 14px;">+ Create</button>
       </div>
       <div id="repoCreateMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
     </div>
 
-    <button class="sheet-item" data-acc="acc-sync"><span>🔄 Sync Songs from Repositories</span><span>▾</span></button>
+    <button class="sheet-item" data-acc="acc-sync"><span>🔄 Sync Songs from Music Repos</span><span>▾</span></button>
     <div id="acc-sync" class="acc-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <span class="lbl" style="margin:0;">Select Repositories:</span>
+        <span class="lbl" style="margin:0;">Music Repositories (songs / music):</span>
         <button id="refreshReposBtn" style="background:#1E293B; color:#34D399; border:1px solid #10B981; border-radius:6px; padding:3px 8px; font-size:11px;">Refresh List</button>
       </div>
       <div class="repo-check-list" id="syncRepoList"></div>
@@ -909,6 +934,18 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   <div class="sheet-box" id="songMenuBox">
     <div class="sheet-header" id="menuSongTitle">Song Options</div>
     <button class="sheet-item" id="menuPlayPauseBtn"><span>▶️ Play Song</span></button>
+
+    <!-- Rename Song Option -->
+    <button class="sheet-item" id="menuRenameBtn"><span>✏️ Rename Song (Updates GitHub too)</span></button>
+    <div id="renameBox" class="pl-picker-box">
+      <span class="lbl">Enter New Song Name:</span>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="renameInput" placeholder="New song name..." style="margin-bottom:0;">
+        <button class="full-btn" id="confirmRenameBtn" style="width:auto; margin-top:0; padding:0 16px;">Save</button>
+      </div>
+      <div id="renameStatusMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
+    </div>
+
     <button class="sheet-item" id="menuDownloadBtn"><span>⬇️ Download Offline</span></button>
     <button class="sheet-item" id="menuAddPlBtn"><span>➕ Add to Playlist</span></button>
     <div id="plPickerBox" class="pl-picker-box">
@@ -924,7 +961,15 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   </div>
 </div>
 
-<div id="miniBar" class="mini-bar"><div class="mini-info" id="miniTitle">Not Playing</div><button class="mini-btn" id="miniPlayBtn">▶️</button></div>
+<!-- Mini Bar with Prev, Play/Pause, Next -->
+<div id="miniBar" class="mini-bar">
+  <div class="mini-info" id="miniTitle">Not Playing</div>
+  <div class="mini-ctrls">
+    <button class="mini-sub-btn" id="miniPrevBtn">⏮️</button>
+    <button class="mini-btn" id="miniPlayBtn">▶️</button>
+    <button class="mini-sub-btn" id="miniNextBtn">⏭️</button>
+  </div>
+</div>
 
 <div class="bottom-nav">
   <button class="nav-item active-nav" id="nav-home" data-tab="home"><span class="nav-pill">🏠</span><span>Home</span></button>
@@ -951,8 +996,33 @@ var hiddenSongs = [];
 var userRepos = ["My-songs"];
 var activeTab = "home", activePl = "All Songs", playingPl = "All Songs", curSongId = null;
 var isShuffle = false, repeatMode = 0, db = null;
+var shuffleQueue = [];
+var shufflePlContext = "";
 var logoCandidates = ["logo.png", "logo.jpg", "logo.jpeg", "icon.png", "icon.jpg"], logoTryIdx = 0;
 var menuContext = null;
+
+function isMusicRepo(repoName) {
+  if (!repoName) return false;
+  var low = repoName.toLowerCase();
+  return low.indexOf("song") !== -1 || low.indexOf("music") !== -1;
+}
+
+/* Full-Cycle Shuffle Queue Builder (Plays every song once before repeating) */
+function rebuildShuffleQueue(plName, currentId) {
+  var list = getSongsByPlaylist(plName);
+  var ids = list.map(function(s) { return s.id; });
+  if (currentId) {
+    ids = ids.filter(function(id) { return id !== currentId; });
+  }
+  for (var i = ids.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var temp = ids[i];
+    ids[i] = ids[j];
+    ids[j] = temp;
+  }
+  shuffleQueue = ids;
+  shufflePlContext = plName;
+}
 
 function showLogoFallback() {
   ["topLogoImg", "centerLogoImg"].forEach(function(id) { document.getElementById(id).style.display = "none"; });
@@ -1025,7 +1095,6 @@ function playTempMediaFile(file) {
   });
 }
 
-/* PWA File Handler ("Open With" from Android File Manager) */
 function setupFileLaunchHandler() {
   if ("launchQueue" in window) {
     window.launchQueue.setConsumer(function(launchParams) {
@@ -1183,7 +1252,7 @@ function renderRepoControls() {
   chkBox.innerHTML = "";
   var allRow = document.createElement("label");
   allRow.className = "repo-chk-item";
-  allRow.innerHTML = "<input type='checkbox' id='chkAllRepos' checked> <b>All Repositories (" + userRepos.length + ")</b>";
+  allRow.innerHTML = "<input type='checkbox' id='chkAllRepos' checked> <b>All Music Repos (" + userRepos.length + ")</b>";
   chkBox.appendChild(allRow);
 
   userRepos.forEach(function(r) {
@@ -1204,7 +1273,10 @@ function fetchUserRepos(autoSyncAfter) {
     .then(function(r) { return r.json(); })
     .then(function(list) {
       if (Array.isArray(list) && list.length > 0) {
-        userRepos = list.map(function(item) { return item.name; });
+        var filtered = list
+          .map(function(item) { return item.name; })
+          .filter(function(name) { return isMusicRepo(name); });
+        userRepos = filtered.length > 0 ? filtered : ["My-songs"];
         try { localStorage.setItem("vibe_user_repos", JSON.stringify(userRepos)); } catch (e) {}
         renderRepoControls();
       }
@@ -1219,6 +1291,11 @@ function createNewGitHubRepo() {
   var msg = document.getElementById("repoCreateMsg");
   if (!rName) { alert("Enter new repository name!"); return; }
   if (!token) { alert("First unlock & save your GitHub Token in the Token option above!"); return; }
+
+  if (!isMusicRepo(rName)) {
+    rName = rName + "-songs";
+  }
+
   msg.innerText = "Creating repository " + rName + "...";
   fetch("https://api.github.com/user/repos", {
     method: "POST",
@@ -1242,7 +1319,11 @@ function createNewGitHubRepo() {
 function initSavedData() {
   try {
     var t = localStorage.getItem("vibe_gh_token"); if (t) document.getElementById("ghToken").value = t;
-    var ur = localStorage.getItem("vibe_user_repos"); if (ur) userRepos = JSON.parse(ur);
+    var ur = localStorage.getItem("vibe_user_repos");
+    if (ur) {
+      var parsedRepos = JSON.parse(ur).filter(function(name) { return isMusicRepo(name); });
+      userRepos = parsedRepos.length > 0 ? parsedRepos : ["My-songs"];
+    }
     var hs = localStorage.getItem("vibe_hidden_songs_v1"); if (hs) hiddenSongs = JSON.parse(hs);
     var c = localStorage.getItem("vibe_cloud_v2"); if (c) cloudSongs = JSON.parse(c);
     var p = localStorage.getItem("vibe_pl_v2"); if (p) playlists = JSON.parse(p);
@@ -1355,7 +1436,8 @@ function syncSelectedRepos(silent, forceAll) {
   var msg = document.getElementById("ghMsg");
   var targetRepos = forceAll ? userRepos.slice() : [];
   if (!forceAll) document.querySelectorAll(".repo-chk:checked").forEach(function(c) { targetRepos.push(c.value); });
-  if (!targetRepos.length) { if (!silent) alert("Select at least one repository!"); return; }
+  targetRepos = targetRepos.filter(function(r) { return isMusicRepo(r); });
+  if (!targetRepos.length) { if (!silent) alert("Select at least one music repository!"); return; }
   if (!silent && msg) msg.innerText = "Syncing " + targetRepos.length + " repo(s)...";
 
   var completed = 0, totalAdded = 0;
@@ -1392,7 +1474,7 @@ function syncSelectedRepos(silent, forceAll) {
         if (completed === targetRepos.length) {
           if (totalAdded > 0) { saveStorageLocalOnly(); mergeAndDraw(); }
           restorePlaylistsFromGitHub(true);
-          if (!silent && msg) msg.innerText = totalAdded > 0 ? ("Synced " + totalAdded + " new song(s)!") : "All selected repos up to date!";
+          if (!silent && msg) msg.innerText = totalAdded > 0 ? ("Synced " + totalAdded + " new song(s)!") : "All music repos up to date!";
         }
       });
   });
@@ -1442,6 +1524,135 @@ function saveCloudSong() {
   hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== u; });
   cloudSongs.push({ id: "cld_" + Date.now(), name: name, url: u, type: "Cloud" });
   saveStorageLocalOnly(); document.getElementById("cName").value = ""; document.getElementById("cUrl").value = ""; mergeAndDraw(); alert("Added!");
+}
+
+/* Rename Song in VIBE + Auto-Rename File in GitHub Repository */
+function renameSongEverywhere() {
+  if (!menuContext) return;
+  var songObj = menuContext.song;
+  var newName = document.getElementById("renameInput").value.trim();
+  var statusEl = document.getElementById("renameStatusMsg");
+
+  if (!newName) { alert("Please enter a new song name!"); return; }
+  if (newName === songObj.name) { closeSongMenu(); return; }
+
+  // 1. Local Offline Song Rename
+  if (songObj.id.indexOf("loc_") === 0) {
+    songObj.name = newName;
+    if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(songObj);
+    if (curSongId === songObj.id) {
+      document.getElementById("songTitle").innerText = newName;
+      document.getElementById("miniTitle").innerText = newName;
+      updateMediaSession(songObj);
+    }
+    saveStorageLocalOnly(); mergeAndDraw(); closeSongMenu();
+    return;
+  }
+
+  // 2. GitHub Cloud Song Rename
+  var isGitHubRepoSong = (songObj.id.indexOf("cld_") === 0 && (songObj.repo || isMusicRepo(songObj.type)));
+  if (!isGitHubRepoSong) {
+    songObj.name = newName;
+    if (curSongId === songObj.id) {
+      document.getElementById("songTitle").innerText = newName;
+      document.getElementById("miniTitle").innerText = newName;
+      updateMediaSession(songObj);
+    }
+    saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
+    return;
+  }
+
+  var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
+  if (!token) {
+    alert("GitHub లో కూడా పేరు మారాలంటే ముందుగా top ⋮ menu → GitHub Token & PIN లో మీ Token ని Unlock చేయండి!");
+    return;
+  }
+
+  var repoName = songObj.repo || songObj.type;
+  var oldPath = songObj.path;
+  if (!oldPath && songObj.url) {
+    var parts = songObj.url.split("/");
+    oldPath = decodeURIComponent(parts[parts.length - 1]);
+  }
+  var extMatch = oldPath.match(/\.[^/.]+$/);
+  var ext = extMatch ? extMatch[0] : ".mp3";
+  var safeNewFileName = newName.replace(/[\\/:*?"<>|#%]/g, "").trim().split(" ").join("_") + ext;
+
+  if (oldPath === safeNewFileName) {
+    songObj.name = newName;
+    saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
+    return;
+  }
+
+  statusEl.innerText = "Updating name in GitHub (" + repoName + ")...";
+  var oldApiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(oldPath);
+  var newApiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(safeNewFileName);
+  var oldSha = songObj.sha;
+
+  // Fetch file blob + latest sha, upload under new filename, delete old filename
+  fetch(oldApiUrl, { headers: { "Authorization": "token " + token } })
+    .then(function(r) { return r.json(); })
+    .then(function(info) {
+      if (info && info.sha) oldSha = info.sha;
+      return fetch(songObj.url);
+    })
+    .then(function(r) { return r.blob(); })
+    .then(function(blob) {
+      return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          resolve(e.target.result.substring(e.target.result.indexOf(",") + 1));
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    })
+    .then(function(b64Content) {
+      return fetch(newApiUrl, {
+        method: "PUT",
+        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Rename to " + safeNewFileName,
+          content: b64Content
+        })
+      });
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(newData) {
+      if (!newData || !newData.content || !newData.content.download_url) {
+        throw new Error((newData && newData.message) || "Failed to create renamed file on GitHub");
+      }
+      // Update song object locally
+      songObj.name = newName;
+      songObj.url = newData.content.download_url;
+      songObj.path = newData.content.path;
+      songObj.sha = newData.content.sha;
+
+      if (curSongId === songObj.id) {
+        document.getElementById("songTitle").innerText = newName;
+        document.getElementById("miniTitle").innerText = newName;
+        updateMediaSession(songObj);
+      }
+
+      // Delete old file from GitHub
+      return fetch(oldApiUrl, {
+        method: "DELETE",
+        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Remove old filename " + oldPath,
+          sha: oldSha
+        })
+      });
+    })
+    .then(function() {
+      saveStorageAndSyncPlaylists();
+      mergeAndDraw();
+      closeSongMenu();
+      alert("Song renamed in VIBE & GitHub (" + safeNewFileName + ")!");
+    })
+    .catch(function(err) {
+      statusEl.innerText = "Error: " + (err.message || "Could not rename on GitHub");
+    });
 }
 
 function saveStorageLocalOnly() {
@@ -1589,13 +1800,18 @@ function openSongMenu(songObj, idx, listRef, contextPl) {
   document.getElementById("menuDownloadBtn").innerHTML = "<span>⬇️ Download Offline</span>";
   document.getElementById("menuDelRepoBtn").style.display = isCloud ? "flex" : "none";
   document.getElementById("menuDelRepoBtn").innerHTML = "<span>🔥 Delete from Repository (Permanent)</span>";
+
   document.getElementById("plPickerBox").style.display = "none";
+  document.getElementById("renameBox").style.display = "none";
+  document.getElementById("renameStatusMsg").innerText = "";
+  document.getElementById("renameInput").value = songObj.name;
 
   document.getElementById("songMenuOverlay").style.display = "flex";
 }
 function closeSongMenu() {
   document.getElementById("songMenuOverlay").style.display = "none";
   document.getElementById("plPickerBox").style.display = "none";
+  document.getElementById("renameBox").style.display = "none";
   menuContext = null;
 }
 
@@ -1617,6 +1833,7 @@ function createSongRowElement(s, idx, listRef, contextPl) {
 
   row.addEventListener("click", function() {
     playingPl = contextPl;
+    if (isShuffle) rebuildShuffleQueue(playingPl, s.id);
     playSongFromList(listRef, idx);
   });
 
@@ -1643,7 +1860,21 @@ function drawUI() {
   if (activePl !== "All Songs") {
     var w = document.createElement("div"); w.className = "pl-actions";
     var pb = document.createElement("button"); pb.className = "pl-play-btn"; pb.innerText = "Play " + activePl;
-    pb.addEventListener("click", function() { var l = getSongsByPlaylist(activePl); if (l.length) { playingPl = activePl; playSongFromList(l, 0); switchTab("home"); } });
+    pb.addEventListener("click", function() {
+      var l = getSongsByPlaylist(activePl);
+      if (l.length) {
+        playingPl = activePl;
+        if (isShuffle) {
+          rebuildShuffleQueue(playingPl, null);
+          var firstId = shuffleQueue.shift();
+          var firstIdx = l.findIndex(function(x) { return x.id === firstId; });
+          playSongFromList(l, firstIdx >= 0 ? firstIdx : 0);
+        } else {
+          playSongFromList(l, 0);
+        }
+        switchTab("home");
+      }
+    });
     w.appendChild(pb);
     if (activePl !== "Offline") {
       var dbn = document.createElement("button"); dbn.className = "pl-del-btn"; dbn.innerText = "Delete";
@@ -1686,30 +1917,66 @@ function setPlayIcons(p) {
     if (p) mainBox.classList.add("is-playing");
     else mainBox.classList.remove("is-playing");
   }
-  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = p ? "playing" : "paused";
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.playbackState = p ? "playing" : "paused";
+    } catch (e) {}
+  }
 }
 
+/* Enhanced MediaSession for Lock Screen & Notification Drawer */
 function updateMediaSession(songObj) {
   if (!("mediaSession" in navigator)) return;
   var artUrl = "";
   var imgEl = document.getElementById("topLogoImg");
-  if (imgEl && imgEl.src && imgEl.style.display !== "none") artUrl = imgEl.src;
+  if (imgEl && imgEl.src && imgEl.style.display !== "none" && imgEl.src.indexOf("http") === 0) {
+    artUrl = imgEl.src;
+  } else {
+    artUrl = "https://bala11krishna.github.io/VIBE/logo.png";
+  }
+
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: songObj.name,
-      artist: "",
-      album: "",
-      artwork: artUrl ? [
+      title: songObj.name || "VIBE Song",
+      artist: songObj.type ? ("VIBE • " + songObj.type) : "VIBE Music",
+      album: playingPl || "All Songs",
+      artwork: [
         { src: artUrl, sizes: "96x96", type: "image/png" },
-        { src: artUrl, sizes: "256x256", type: "image/png" },
+        { src: artUrl, sizes: "192x192", type: "image/png" },
         { src: artUrl, sizes: "512x512", type: "image/png" }
-      ] : []
+      ]
     });
-    navigator.mediaSession.setActionHandler("play", togglePlay);
-    navigator.mediaSession.setActionHandler("pause", togglePlay);
+
+    navigator.mediaSession.setActionHandler("play", function() {
+      activeMedia.play();
+      setPlayIcons(true);
+    });
+    navigator.mediaSession.setActionHandler("pause", function() {
+      activeMedia.pause();
+      setPlayIcons(false);
+    });
     navigator.mediaSession.setActionHandler("previoustrack", prevSong);
     navigator.mediaSession.setActionHandler("nexttrack", nextSong);
+    navigator.mediaSession.setActionHandler("seekto", function(details) {
+      if (details && typeof details.seekTime === "number" && activeMedia.duration) {
+        activeMedia.currentTime = details.seekTime;
+      }
+    });
   } catch (e) {}
+}
+
+function updateMediaPositionState() {
+  if ("mediaSession" in navigator && "setPositionState" in navigator.mediaSession) {
+    try {
+      if (activeMedia.duration && !isNaN(activeMedia.duration) && isFinite(activeMedia.duration)) {
+        navigator.mediaSession.setPositionState({
+          duration: activeMedia.duration,
+          playbackRate: activeMedia.playbackRate || 1,
+          position: Math.min(activeMedia.currentTime || 0, activeMedia.duration)
+        });
+      }
+    } catch (e) {}
+  }
 }
 
 function playSongFromList(list, idx) {
@@ -1719,6 +1986,7 @@ function playSongFromList(list, idx) {
   document.getElementById("songTitle").innerText = s.name; document.getElementById("miniTitle").innerText = s.name;
   document.getElementById("songSub").innerText = "Loading...";
   audioPlayer.src = s.url;
+  updateMediaSession(s);
   audioPlayer.play().then(function() {
     document.getElementById("songSub").innerText = s.type + " | " + playingPl;
     setPlayIcons(true);
@@ -1732,17 +2000,49 @@ function playSongFromList(list, idx) {
 
 function togglePlay() {
   var l = getSongsByPlaylist(playingPl);
-  if (!activeMedia.src && l.length) { playSongFromList(l, 0); return; }
+  if (!activeMedia.src && l.length) {
+    if (isShuffle) {
+      rebuildShuffleQueue(playingPl, null);
+      var fId = shuffleQueue.shift();
+      var fIdx = l.findIndex(function(x) { return x.id === fId; });
+      playSongFromList(l, fIdx >= 0 ? fIdx : 0);
+    } else {
+      playSongFromList(l, 0);
+    }
+    return;
+  }
   if (activeMedia.paused) { activeMedia.play(); setPlayIcons(true); } else { activeMedia.pause(); setPlayIcons(false); }
 }
+
+/* Full-Cycle Shuffle Next Song */
 function nextSong() {
   var l = getSongsByPlaylist(playingPl); if (!l.length) return;
   var i = l.findIndex(function(s) { return s.id === curSongId; });
-  if (isShuffle) playSongFromList(l, Math.floor(Math.random() * l.length));
-  else if (i + 1 < l.length) playSongFromList(l, i + 1);
-  else if (repeatMode === 1) playSongFromList(l, 0);
-  else setPlayIcons(false);
+
+  if (isShuffle) {
+    if (shufflePlContext !== playingPl || shuffleQueue.length === 0) {
+      // 1st loop completed -> Build fresh 2nd shuffle loop excluding current song
+      rebuildShuffleQueue(playingPl, curSongId);
+    }
+    while (shuffleQueue.length > 0) {
+      var nextId = shuffleQueue.shift();
+      var foundIdx = l.findIndex(function(s) { return s.id === nextId; });
+      if (foundIdx !== -1) {
+        playSongFromList(l, foundIdx);
+        return;
+      }
+    }
+    // Fallback if playlist had only 1 song
+    playSongFromList(l, 0);
+  } else if (i + 1 < l.length) {
+    playSongFromList(l, i + 1);
+  } else if (repeatMode === 1) {
+    playSongFromList(l, 0);
+  } else {
+    setPlayIcons(false);
+  }
 }
+
 function prevSong() {
   var l = getSongsByPlaylist(playingPl); if (!l.length) return;
   var i = l.findIndex(function(s) { return s.id === curSongId; });
@@ -1758,12 +2058,25 @@ function bindMediaEvents(el) {
       document.getElementById("totTime").innerText = fmt(el.duration);
     }
   };
+  el.onloadedmetadata = function() {
+    if (el === activeMedia) updateMediaPositionState();
+  };
   el.onended = function() {
     if (el !== activeMedia) return;
     if (repeatMode === 2) { el.currentTime = 0; el.play(); } else nextSong();
   };
-  el.onplay = function() { if (el === activeMedia) setPlayIcons(true); };
-  el.onpause = function() { if (el === activeMedia) setPlayIcons(false); };
+  el.onplay = function() {
+    if (el === activeMedia) {
+      setPlayIcons(true);
+      updateMediaPositionState();
+    }
+  };
+  el.onpause = function() {
+    if (el === activeMedia) {
+      setPlayIcons(false);
+      updateMediaPositionState();
+    }
+  };
 }
 bindMediaEvents(audioPlayer);
 bindMediaEvents(videoPlayer);
@@ -1786,12 +2099,26 @@ document.getElementById("menuPlayPauseBtn").addEventListener("click", function()
   if (!menuContext) return;
   var ctx = menuContext; closeSongMenu();
   if (curSongId === ctx.song.id) togglePlay();
-  else { playingPl = ctx.pl; playSongFromList(ctx.list, ctx.idx); }
+  else {
+    playingPl = ctx.pl;
+    if (isShuffle) rebuildShuffleQueue(playingPl, ctx.song.id);
+    playSongFromList(ctx.list, ctx.idx);
+  }
 });
+
+/* Rename Song Event Listeners */
+document.getElementById("menuRenameBtn").addEventListener("click", function() {
+  document.getElementById("plPickerBox").style.display = "none";
+  document.getElementById("renameBox").style.display = "block";
+  document.getElementById("renameInput").focus();
+});
+document.getElementById("confirmRenameBtn").addEventListener("click", renameSongEverywhere);
+
 document.getElementById("menuDownloadBtn").addEventListener("click", function() { if (menuContext) downloadCloudSongOffline(menuContext.song); });
 document.getElementById("menuAddPlBtn").addEventListener("click", function() {
   var names = Object.keys(playlists).filter(function(k) { return k !== "All Songs" && k !== "Offline"; });
   if (!names.length) { alert("First create a playlist in Create tab!"); return; }
+  document.getElementById("renameBox").style.display = "none";
   var sel = document.getElementById("plDropdownSelect"); sel.innerHTML = "";
   names.forEach(function(n) { var opt = document.createElement("option"); opt.value = n; opt.innerText = n; sel.appendChild(opt); });
   document.getElementById("plPickerBox").style.display = "block";
@@ -1820,7 +2147,16 @@ document.getElementById("globalSearch").addEventListener("input", function() {
 });
 document.getElementById("clearSearchBtn").addEventListener("click", function() { document.getElementById("globalSearch").value = ""; this.style.display = "none"; renderSearch(); });
 document.querySelectorAll(".nav-item").forEach(function(btn) { btn.addEventListener("click", function() { switchTab(btn.getAttribute("data-tab")); }); });
-document.getElementById("shufBtn").addEventListener("click", function() { isShuffle = !isShuffle; this.classList.toggle("active", isShuffle); });
+
+document.getElementById("shufBtn").addEventListener("click", function() {
+  isShuffle = !isShuffle;
+  this.classList.toggle("active", isShuffle);
+  if (isShuffle) {
+    rebuildShuffleQueue(playingPl, curSongId);
+  } else {
+    shuffleQueue = [];
+  }
+});
 document.getElementById("prevBtn").addEventListener("click", prevSong);
 document.getElementById("playBtn").addEventListener("click", togglePlay);
 document.getElementById("nextBtn").addEventListener("click", nextSong);
@@ -1834,9 +2170,19 @@ document.getElementById("ghUploadBtn").addEventListener("click", uploadToGitHub)
 document.getElementById("ghSyncBtn").addEventListener("click", function() { syncSelectedRepos(false, false); });
 document.getElementById("saveCloudBtn").addEventListener("click", saveCloudSong);
 document.getElementById("makePlBtn").addEventListener("click", makePlaylist);
+
+/* Mini Player Clicks */
 document.getElementById("miniBar").addEventListener("click", function() { switchTab("home"); });
+document.getElementById("miniPrevBtn").addEventListener("click", function(e) { e.stopPropagation(); prevSong(); });
 document.getElementById("miniPlayBtn").addEventListener("click", function(e) { e.stopPropagation(); togglePlay(); });
-seekBar.oninput = function() { if (activeMedia.duration) activeMedia.currentTime = (seekBar.value / 100) * activeMedia.duration; };
+document.getElementById("miniNextBtn").addEventListener("click", function(e) { e.stopPropagation(); nextSong(); });
+
+seekBar.oninput = function() {
+  if (activeMedia.duration) {
+    activeMedia.currentTime = (seekBar.value / 100) * activeMedia.duration;
+    updateMediaPositionState();
+  }
+};
 
 setupLogo(); initSavedData(); initDatabase(); mergeAndDraw(); fetchUserRepos(true); setupFileLaunchHandler();
 </script>
