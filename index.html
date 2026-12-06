@@ -2010,33 +2010,19 @@ function updateMediaPositionState() {
  }
 }
 
-/* Fast CDN Streaming + Automatic Raw GitHub Fallback */
+/* Fast CDN Streaming + Smooth Raw GitHub Fallback */
 function playSongFromList(list, idx) {
  if (idx < 0 || idx >= list.length) return;
  var s = list[idx]; curSongId = s.id;
  setMediaMode(false);
- document.getElementById("songTitle").innerText = s.name; document.getElementById("miniTitle").innerText = s.name;
- document.getElementById("songSub").innerText = "Loading...";
+ document.getElementById("songTitle").innerText = s.name;
+ document.getElementById("miniTitle").innerText = s.name;
+ document.getElementById("songSub").innerText = "Buffering • " + s.type + "...";
 
  var primaryUrl = toFastCdnUrl(s.url);
  var triedFallback = false;
 
- audioPlayer.onerror = function() {
- if (!triedFallback && primaryUrl !== s.url) {
- triedFallback = true;
- audioPlayer.src = s.url;
- audioPlayer.play().catch(function() {});
- }
- };
-
- audioPlayer.src = primaryUrl;
- updateMediaSession(s);
- audioPlayer.play().then(function() {
- document.getElementById("songSub").innerText = s.type + " | " + playingPl;
- setPlayIcons(true);
- updateMediaSession(s);
- scheduleNextSongPreload();
- }).catch(function() {
+ function switchToRawFallback() {
  if (!triedFallback && primaryUrl !== s.url) {
  triedFallback = true;
  audioPlayer.src = s.url;
@@ -2052,6 +2038,22 @@ function playSongFromList(list, idx) {
  document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
  setPlayIcons(false);
  }
+ }
+
+ audioPlayer.onerror = function() {
+ switchToRawFallback();
+ };
+
+ audioPlayer.src = primaryUrl;
+ updateMediaSession(s);
+ audioPlayer.play().then(function() {
+ document.getElementById("songSub").innerText = s.type + " | " + playingPl;
+ setPlayIcons(true);
+ updateMediaSession(s);
+ scheduleNextSongPreload();
+ }).catch(function(err) {
+ if (err && err.name === "AbortError") return;
+ switchToRawFallback();
  });
  drawUI();
 }
@@ -2125,6 +2127,10 @@ function bindMediaEvents(el) {
  if (el === activeMedia) {
  setPlayIcons(true);
  updateMediaPositionState();
+ var curObj = songs.find(function(x) { return x.id === curSongId; });
+ if (curObj) {
+ document.getElementById("songSub").innerText = curObj.type + " | " + playingPl;
+ }
  }
  };
  el.onpause = function() {
