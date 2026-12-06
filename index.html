@@ -979,13 +979,16 @@ input[type=text]:focus, input[type=password]:focus, select:focus {
   <button class="nav-item" id="nav-library" data-tab="library"><span class="nav-pill">📚</span><span>Library</span></button>
 </div>
 <audio id="player" preload="auto"></audio>
+<audio id="nextPreloader" preload="auto" style="display:none;"></audio>
 <script>
 var GH_USER = "Bala11krishna";
 var PL_BACKUP_FILE = "vibe_playlists.json";
 var audioPlayer = document.getElementById("player");
+var nextPreloader = document.getElementById("nextPreloader");
 var videoPlayer = document.getElementById("videoPlayer");
 var activeMedia = audioPlayer;
 var isVideoMode = false;
+var preloadTimer = null;
 
 var playBtn = document.getElementById("playBtn");
 var miniPlayBtn = document.getElementById("miniPlayBtn");
@@ -1005,6 +1008,51 @@ function isMusicRepo(repoName) {
   if (!repoName) return false;
   var low = repoName.toLowerCase();
   return low.indexOf("song") !== -1 || low.indexOf("music") !== -1;
+}
+
+/* Convert GitHub raw URL to fast jsDelivr CDN URL */
+function toFastCdnUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return rawUrl;
+  var prefix = "https://raw.githubusercontent.com/" + GH_USER + "/";
+  if (rawUrl.indexOf(prefix) === 0) {
+    var rest = rawUrl.substring(prefix.length);
+    var firstSlash = rest.indexOf("/");
+    if (firstSlash !== -1) {
+      var repo = rest.substring(0, firstSlash);
+      var afterRepo = rest.substring(firstSlash + 1);
+      var secondSlash = afterRepo.indexOf("/");
+      if (secondSlash !== -1) {
+        var branch = afterRepo.substring(0, secondSlash);
+        var filePath = afterRepo.substring(secondSlash + 1);
+        return "https://cdn.jsdelivr.net/gh/" + GH_USER + "/" + repo + "@" + branch + "/" + filePath;
+      }
+    }
+  }
+  return rawUrl;
+}
+
+/* Preload next song in background for instant 0-second playback */
+function scheduleNextSongPreload() {
+  if (preloadTimer) clearTimeout(preloadTimer);
+  preloadTimer = setTimeout(function() {
+    var l = getSongsByPlaylist(playingPl);
+    if (!l || l.length < 2) return;
+    var nextSongObj = null;
+    if (isShuffle && shuffleQueue.length > 0) {
+      nextSongObj = l.find(function(s) { return s.id === shuffleQueue[0]; });
+    } else {
+      var i = l.findIndex(function(s) { return s.id === curSongId; });
+      if (i !== -1 && i + 1 < l.length) nextSongObj = l[i + 1];
+      else if (repeatMode === 1) nextSongObj = l[0];
+    }
+    if (nextSongObj && nextSongObj.url) {
+      var targetUrl = toFastCdnUrl(nextSongObj.url);
+      if (nextPreloader.src !== targetUrl) {
+        nextPreloader.src = targetUrl;
+        nextPreloader.load();
+      }
+    }
+  }, 1500);
 }
 
 /* Full-Cycle Shuffle Queue Builder (Plays every song once before repeating) */
@@ -1191,25 +1239,25 @@ function backupPlaylistsToGitHub(silent) {
   if (!silent && msgEl) msgEl.innerText = "Backing up playlists to " + repoName + "...";
 
   fetch(apiUrl, { headers: { "Authorization": "token " + token } })
-    .then(function(r) { return r.ok ? r.json() : null; })
-    .then(function(existing) {
-      var bodyObj = { message: "Update VIBE playlists backup", content: encodeUtf8Base64(JSON.stringify(exportData)) };
-      if (existing && existing.sha) bodyObj.sha = existing.sha;
-      return fetch(apiUrl, {
-        method: "PUT",
-        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
-        body: JSON.stringify(bodyObj)
-      });
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(res) {
-      if (res && res.content) {
-        if (!silent && msgEl) msgEl.innerText = "Playlists backed up to GitHub (" + repoName + ")!";
-      } else if (!silent && msgEl) {
-        msgEl.innerText = "Backup failed: " + (res.message || "Error");
-      }
-    })
-    .catch(function() { if (!silent && msgEl) msgEl.innerText = "Network error during backup."; });
+  .then(function(r) { return r.ok ? r.json() : null; })
+  .then(function(existing) {
+    var bodyObj = { message: "Update VIBE playlists backup", content: encodeUtf8Base64(JSON.stringify(exportData)) };
+    if (existing && existing.sha) bodyObj.sha = existing.sha;
+    return fetch(apiUrl, {
+      method: "PUT",
+      headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(bodyObj)
+    });
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(res) {
+    if (res && res.content) {
+      if (!silent && msgEl) msgEl.innerText = "Playlists backed up to GitHub (" + repoName + ")!";
+    } else if (!silent && msgEl) {
+      msgEl.innerText = "Backup failed: " + (res.message || "Error");
+    }
+  })
+  .catch(function() { if (!silent && msgEl) msgEl.innerText = "Network error during backup."; });
 }
 
 function restorePlaylistsFromGitHub(silent) {
@@ -1219,22 +1267,22 @@ function restorePlaylistsFromGitHub(silent) {
   if (!silent && msgEl) msgEl.innerText = "Restoring playlists from GitHub...";
 
   fetch(rawUrl)
-    .then(function(r) { if (!r.ok) throw new Error("No backup"); return r.json(); })
-    .then(function(data) {
-      if (!data || typeof data !== "object") return;
-      var restoredCount = 0;
-      Object.keys(data).forEach(function(plName) {
-        if (!playlists[plName]) playlists[plName] = [];
-        (data[plName] || []).forEach(function(u) {
-          var matchedSong = songs.find(function(s) { return s.url === u; });
-          if (matchedSong && playlists[plName].indexOf(matchedSong.id) === -1) playlists[plName].push(matchedSong.id);
-        });
-        restoredCount++;
+  .then(function(r) { if (!r.ok) throw new Error("No backup"); return r.json(); })
+  .then(function(data) {
+    if (!data || typeof data !== "object") return;
+    var restoredCount = 0;
+    Object.keys(data).forEach(function(plName) {
+      if (!playlists[plName]) playlists[plName] = [];
+      (data[plName] || []).forEach(function(u) {
+        var matchedSong = songs.find(function(s) { return s.url === u; });
+        if (matchedSong && playlists[plName].indexOf(matchedSong.id) === -1) playlists[plName].push(matchedSong.id);
       });
-      saveStorageLocalOnly(); drawUI();
-      if (!silent && msgEl) msgEl.innerText = "Restored " + restoredCount + " playlist(s) from GitHub!";
-    })
-    .catch(function() { if (!silent && msgEl) msgEl.innerText = "No playlist backup found in " + repoName + "."; });
+      restoredCount++;
+    });
+    saveStorageLocalOnly(); drawUI();
+    if (!silent && msgEl) msgEl.innerText = "Restored " + restoredCount + " playlist(s) from GitHub!";
+  })
+  .catch(function() { if (!silent && msgEl) msgEl.innerText = "No playlist backup found in " + repoName + "."; });
 }
 
 function renderRepoControls() {
@@ -1270,19 +1318,19 @@ function renderRepoControls() {
 
 function fetchUserRepos(autoSyncAfter) {
   fetch("https://api.github.com/users/" + GH_USER + "/repos?per_page=100")
-    .then(function(r) { return r.json(); })
-    .then(function(list) {
-      if (Array.isArray(list) && list.length > 0) {
-        var filtered = list
-          .map(function(item) { return item.name; })
-          .filter(function(name) { return isMusicRepo(name); });
-        userRepos = filtered.length > 0 ? filtered : ["My-songs"];
-        try { localStorage.setItem("vibe_user_repos", JSON.stringify(userRepos)); } catch (e) {}
-        renderRepoControls();
-      }
-      if (autoSyncAfter) syncSelectedRepos(true, true);
-    })
-    .catch(function() { if (autoSyncAfter) syncSelectedRepos(true, true); });
+  .then(function(r) { return r.json(); })
+  .then(function(list) {
+    if (Array.isArray(list) && list.length > 0) {
+      var filtered = list
+        .map(function(item) { return item.name; })
+        .filter(function(name) { return isMusicRepo(name); });
+      userRepos = filtered.length > 0 ? filtered : ["My-songs"];
+      try { localStorage.setItem("vibe_user_repos", JSON.stringify(userRepos)); } catch (e) {}
+      renderRepoControls();
+    }
+    if (autoSyncAfter) syncSelectedRepos(true, true);
+  })
+  .catch(function() { if (autoSyncAfter) syncSelectedRepos(true, true); });
 }
 
 function createNewGitHubRepo() {
@@ -1357,7 +1405,14 @@ function loadSavedLocalSongs() {
   getAll.onerror = function() { mergeAndDraw(); };
 }
 
-function mergeAndDraw() { songs = localSongs.concat(cloudSongs); drawUI(); }
+/* Sort all songs in Alphabetical Order (A-Z & Natural Numbers) */
+function mergeAndDraw() {
+  songs = localSongs.concat(cloudSongs);
+  songs.sort(function(a, b) {
+    return (a.name || "").localeCompare((b.name || ""), undefined, { numeric: true, sensitivity: "base" });
+  });
+  drawUI();
+}
 
 function switchTab(tabName) {
   activeTab = tabName;
@@ -1413,23 +1468,23 @@ function loadLocalFiles(event) {
 function downloadCloudSongOffline(songObj) {
   var btn = document.getElementById("menuDownloadBtn");
   if (btn) btn.innerHTML = "<span>⏳ Downloading Offline...</span>";
-  fetch(songObj.url)
-    .then(function(r) { return r.blob(); })
-    .then(function(blob) {
-      var reader = new FileReader();
-      reader.onload = function(e) {
-        var offId = "loc_off_" + Date.now();
-        var offSong = { id: offId, name: songObj.name, url: e.target.result, type: "Offline" };
-        localSongs.push(offSong);
-        if (!playlists["Offline"]) playlists["Offline"] = [];
-        if (playlists["Offline"].indexOf(offId) === -1) playlists["Offline"].push(offId);
-        if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(offSong);
-        saveStorageLocalOnly(); mergeAndDraw(); closeSongMenu();
-        alert("'" + songObj.name + "' saved in Offline Playlist!");
-      };
-      reader.readAsDataURL(blob);
-    })
-    .catch(function() { closeSongMenu(); alert("Download failed. Check internet."); });
+  fetch(toFastCdnUrl(songObj.url))
+  .then(function(r) { return r.ok ? r.blob() : fetch(songObj.url).then(function(r2) { return r2.blob(); }); })
+  .then(function(blob) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var offId = "loc_off_" + Date.now();
+      var offSong = { id: offId, name: songObj.name, url: e.target.result, type: "Offline" };
+      localSongs.push(offSong);
+      if (!playlists["Offline"]) playlists["Offline"] = [];
+      if (playlists["Offline"].indexOf(offId) === -1) playlists["Offline"].push(offId);
+      if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(offSong);
+      saveStorageLocalOnly(); mergeAndDraw(); closeSongMenu();
+      alert("'" + songObj.name + "' saved in Offline Playlist!");
+    };
+    reader.readAsDataURL(blob);
+  })
+  .catch(function() { closeSongMenu(); alert("Download failed. Check internet."); });
 }
 
 function syncSelectedRepos(silent, forceAll) {
@@ -1443,40 +1498,40 @@ function syncSelectedRepos(silent, forceAll) {
   var completed = 0, totalAdded = 0;
   targetRepos.forEach(function(repoName) {
     fetch("https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/")
-      .then(function(r) { return r.json(); })
-      .then(function(items) {
-        if (Array.isArray(items)) {
-          items.forEach(function(item, idx) {
-            if (item.type === "file" && item.download_url) {
-              var low = item.name.toLowerCase();
-              if (low.endsWith(".mp3") || low.endsWith(".m4a") || low.endsWith(".wav") || low.endsWith(".ogg")) {
-                var isHidden = hiddenSongs.some(function(h) { return h.url === item.download_url; });
-                var exists = cloudSongs.some(function(s) { return s.url === item.download_url; });
-                if (!exists && !isHidden) {
-                  cloudSongs.push({
-                    id: "cld_" + repoName + "_" + Date.now() + "_" + idx,
-                    name: cleanFileName(item.name),
-                    url: item.download_url,
-                    type: repoName,
-                    repo: repoName,
-                    path: item.path,
-                    sha: item.sha
-                  });
-                  totalAdded++;
-                }
+    .then(function(r) { return r.json(); })
+    .then(function(items) {
+      if (Array.isArray(items)) {
+        items.forEach(function(item, idx) {
+          if (item.type === "file" && item.download_url) {
+            var low = item.name.toLowerCase();
+            if (low.endsWith(".mp3") || low.endsWith(".m4a") || low.endsWith(".wav") || low.endsWith(".ogg")) {
+              var isHidden = hiddenSongs.some(function(h) { return h.url === item.download_url; });
+              var exists = cloudSongs.some(function(s) { return s.url === item.download_url; });
+              if (!exists && !isHidden) {
+                cloudSongs.push({
+                  id: "cld_" + repoName + "_" + Date.now() + "_" + idx,
+                  name: cleanFileName(item.name),
+                  url: item.download_url,
+                  type: repoName,
+                  repo: repoName,
+                  path: item.path,
+                  sha: item.sha
+                });
+                totalAdded++;
               }
             }
-          });
-        }
-      })
-      .finally(function() {
-        completed++;
-        if (completed === targetRepos.length) {
-          if (totalAdded > 0) { saveStorageLocalOnly(); mergeAndDraw(); }
-          restorePlaylistsFromGitHub(true);
-          if (!silent && msg) msg.innerText = totalAdded > 0 ? ("Synced " + totalAdded + " new song(s)!") : "All music repos up to date!";
-        }
-      });
+          }
+        });
+      }
+    })
+    .finally(function() {
+      completed++;
+      if (completed === targetRepos.length) {
+        if (totalAdded > 0) { saveStorageLocalOnly(); mergeAndDraw(); }
+        restorePlaylistsFromGitHub(true);
+        if (!silent && msg) msg.innerText = totalAdded > 0 ? ("Synced " + totalAdded + " new song(s)!") : "All music repos up to date!";
+      }
+    });
   });
 }
 
@@ -1589,70 +1644,67 @@ function renameSongEverywhere() {
   var newApiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(safeNewFileName);
   var oldSha = songObj.sha;
 
-  // Fetch file blob + latest sha, upload under new filename, delete old filename
   fetch(oldApiUrl, { headers: { "Authorization": "token " + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(info) {
-      if (info && info.sha) oldSha = info.sha;
-      return fetch(songObj.url);
-    })
-    .then(function(r) { return r.blob(); })
-    .then(function(blob) {
-      return new Promise(function(resolve, reject) {
-        var reader = new FileReader();
-        reader.onload = function(e) {
-          resolve(e.target.result.substring(e.target.result.indexOf(",") + 1));
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    })
-    .then(function(b64Content) {
-      return fetch(newApiUrl, {
-        method: "PUT",
-        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: "Rename to " + safeNewFileName,
-          content: b64Content
-        })
-      });
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(newData) {
-      if (!newData || !newData.content || !newData.content.download_url) {
-        throw new Error((newData && newData.message) || "Failed to create renamed file on GitHub");
-      }
-      // Update song object locally
-      songObj.name = newName;
-      songObj.url = newData.content.download_url;
-      songObj.path = newData.content.path;
-      songObj.sha = newData.content.sha;
-
-      if (curSongId === songObj.id) {
-        document.getElementById("songTitle").innerText = newName;
-        document.getElementById("miniTitle").innerText = newName;
-        updateMediaSession(songObj);
-      }
-
-      // Delete old file from GitHub
-      return fetch(oldApiUrl, {
-        method: "DELETE",
-        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: "Remove old filename " + oldPath,
-          sha: oldSha
-        })
-      });
-    })
-    .then(function() {
-      saveStorageAndSyncPlaylists();
-      mergeAndDraw();
-      closeSongMenu();
-      alert("Song renamed in VIBE & GitHub (" + safeNewFileName + ")!");
-    })
-    .catch(function(err) {
-      statusEl.innerText = "Error: " + (err.message || "Could not rename on GitHub");
+  .then(function(r) { return r.json(); })
+  .then(function(info) {
+    if (info && info.sha) oldSha = info.sha;
+    return fetch(songObj.url);
+  })
+  .then(function(r) { return r.blob(); })
+  .then(function(blob) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        resolve(e.target.result.substring(e.target.result.indexOf(",") + 1));
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
     });
+  })
+  .then(function(b64Content) {
+    return fetch(newApiUrl, {
+      method: "PUT",
+      headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Rename to " + safeNewFileName,
+        content: b64Content
+      })
+    });
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(newData) {
+    if (!newData || !newData.content || !newData.content.download_url) {
+      throw new Error((newData && newData.message) || "Failed to create renamed file on GitHub");
+    }
+    songObj.name = newName;
+    songObj.url = newData.content.download_url;
+    songObj.path = newData.content.path;
+    songObj.sha = newData.content.sha;
+
+    if (curSongId === songObj.id) {
+      document.getElementById("songTitle").innerText = newName;
+      document.getElementById("miniTitle").innerText = newName;
+      updateMediaSession(songObj);
+    }
+
+    return fetch(oldApiUrl, {
+      method: "DELETE",
+      headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Remove old filename " + oldPath,
+        sha: oldSha
+      })
+    });
+  })
+  .then(function() {
+    saveStorageAndSyncPlaylists();
+    mergeAndDraw();
+    closeSongMenu();
+    alert("Song renamed in VIBE & GitHub (" + safeNewFileName + ")!");
+  })
+  .catch(function(err) {
+    statusEl.innerText = "Error: " + (err.message || "Could not rename on GitHub");
+  });
 }
 
 function saveStorageLocalOnly() {
@@ -1758,30 +1810,30 @@ function deleteFromGitHubRepo(songObj) {
   var apiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(filePath);
 
   fetch(apiUrl, { headers: { "Authorization": "token " + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(info) {
-      var fileSha = (info && info.sha) ? info.sha : songObj.sha;
-      if (!fileSha) throw new Error("File not found in repo");
-      return fetch(apiUrl, {
-        method: "DELETE",
-        headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "Delete " + songObj.name, sha: fileSha })
-      });
-    })
-    .then(function(r) { return r.json(); })
-    .then(function() {
-      cloudSongs = cloudSongs.filter(function(s) { return s.id !== songObj.id; });
-      hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== songObj.url; });
-      Object.keys(playlists).forEach(function(pl) {
-        playlists[pl] = playlists[pl].filter(function(id) { return id !== songObj.id; });
-      });
-      saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
-      alert("Deleted permanently from GitHub Repository & VIBE!");
-    })
-    .catch(function() {
-      closeSongMenu();
-      alert("Could not delete from GitHub. Check Token or Repo permissions.");
+  .then(function(r) { return r.json(); })
+  .then(function(info) {
+    var fileSha = (info && info.sha) ? info.sha : songObj.sha;
+    if (!fileSha) throw new Error("File not found in repo");
+    return fetch(apiUrl, {
+      method: "DELETE",
+      headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Delete " + songObj.name, sha: fileSha })
     });
+  })
+  .then(function(r) { return r.json(); })
+  .then(function() {
+    cloudSongs = cloudSongs.filter(function(s) { return s.id !== songObj.id; });
+    hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== songObj.url; });
+    Object.keys(playlists).forEach(function(pl) {
+      playlists[pl] = playlists[pl].filter(function(id) { return id !== songObj.id; });
+    });
+    saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
+    alert("Deleted permanently from GitHub Repository & VIBE!");
+  })
+  .catch(function() {
+    closeSongMenu();
+    alert("Could not delete from GitHub. Check Token or Repo permissions.");
+  });
 }
 
 function getSongsByPlaylist(plName) {
@@ -1979,21 +2031,48 @@ function updateMediaPositionState() {
   }
 }
 
+/* Fast CDN Streaming + Automatic Raw GitHub Fallback */
 function playSongFromList(list, idx) {
   if (idx < 0 || idx >= list.length) return;
   var s = list[idx]; curSongId = s.id;
   setMediaMode(false);
   document.getElementById("songTitle").innerText = s.name; document.getElementById("miniTitle").innerText = s.name;
   document.getElementById("songSub").innerText = "Loading...";
-  audioPlayer.src = s.url;
+
+  var primaryUrl = toFastCdnUrl(s.url);
+  var triedFallback = false;
+
+  audioPlayer.onerror = function() {
+    if (!triedFallback && primaryUrl !== s.url) {
+      triedFallback = true;
+      audioPlayer.src = s.url;
+      audioPlayer.play().catch(function() {});
+    }
+  };
+
+  audioPlayer.src = primaryUrl;
   updateMediaSession(s);
   audioPlayer.play().then(function() {
     document.getElementById("songSub").innerText = s.type + " | " + playingPl;
     setPlayIcons(true);
     updateMediaSession(s);
+    scheduleNextSongPreload();
   }).catch(function() {
-    document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
-    setPlayIcons(false);
+    if (!triedFallback && primaryUrl !== s.url) {
+      triedFallback = true;
+      audioPlayer.src = s.url;
+      audioPlayer.play().then(function() {
+        document.getElementById("songSub").innerText = s.type + " | " + playingPl;
+        setPlayIcons(true);
+        scheduleNextSongPreload();
+      }).catch(function() {
+        document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
+        setPlayIcons(false);
+      });
+    } else {
+      document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
+      setPlayIcons(false);
+    }
   });
   drawUI();
 }
@@ -2021,7 +2100,6 @@ function nextSong() {
 
   if (isShuffle) {
     if (shufflePlContext !== playingPl || shuffleQueue.length === 0) {
-      // 1st loop completed -> Build fresh 2nd shuffle loop excluding current song
       rebuildShuffleQueue(playingPl, curSongId);
     }
     while (shuffleQueue.length > 0) {
@@ -2032,7 +2110,6 @@ function nextSong() {
         return;
       }
     }
-    // Fallback if playlist had only 1 song
     playSongFromList(l, 0);
   } else if (i + 1 < l.length) {
     playSongFromList(l, i + 1);
