@@ -1124,7 +1124,7 @@ function setMediaMode(videoFlag) {
 function playTempMediaFile(file) {
  if (!file) return;
  var blobUrl = URL.createObjectURL(file);
- var isVid = (file.type && file.type.indexOf("video") === 0) || /\.(mp4|mkv|webm|3gp|mov)$/i.test(file.name);
+ var isVid = (file.type && file.type.indexOf("video") === 0) || /\.(mp4|mkv|webm|3gp|mov|avi)$/i.test(file.name);
  var titleName = cleanFileName(file.name);
  curSongId = "temp_" + Date.now();
 
@@ -1135,6 +1135,28 @@ function playTempMediaFile(file) {
  switchTab("home");
 
  activeMedia.src = blobUrl;
+ activeMedia.play().then(function() {
+ setPlayIcons(true);
+ updateMediaSession({ name: titleName });
+ }).catch(function() {
+ setPlayIcons(false);
+ });
+}
+
+/* Stream large external Audio/Video from Android ContentResolver without RAM limit */
+function playExternalStream(streamUrl, fileName, mimeType) {
+ if (!streamUrl) return;
+ var isVid = (mimeType && mimeType.indexOf("video") === 0) || /\.(mp4|mkv|webm|3gp|mov|avi)$/i.test(fileName || "");
+ var titleName = cleanFileName(fileName || "External Media");
+ curSongId = "ext_" + Date.now();
+
+ setMediaMode(isVid);
+ document.getElementById("songTitle").innerText = titleName;
+ document.getElementById("miniTitle").innerText = titleName;
+ document.getElementById("songSub").innerText = (isVid ? "Video" : "Audio") + " | Open With (Stream)";
+ switchTab("home");
+
+ activeMedia.src = streamUrl;
  activeMedia.play().then(function() {
  setPlayIcons(true);
  updateMediaSession({ name: titleName });
