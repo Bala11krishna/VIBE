@@ -27,7 +27,7 @@
       transition: background 0.6s ease;
       overflow-x: hidden;
     }
-    /* System PiP Mode: Hide all chrome and expand ONLY video to 100% of PiP window */
+    /* System PiP Mode */
     body.in-system-pip .topbar,
     body.in-system-pip .search-wrap,
     body.in-system-pip .chips-row,
@@ -122,7 +122,7 @@
       position: relative;
     }
     .stage {
-      position: relative; width: 100%; min-height: 190px;
+      position: relative; width: 100%; min-height: 205px;
       border-radius: 16px; overflow: hidden;
       background: #04070B; border: 1px solid var(--border);
       display: flex; align-items: center; justify-content: center;
@@ -130,7 +130,7 @@
     }
     .disc {
       position: relative;
-      width: 134px; height: 134px; border-radius: 50%;
+      width: 138px; height: 138px; border-radius: 50%;
       background: conic-gradient(from 0deg, #101722, var(--accent-soft), #101722, var(--accent-soft), #101722);
       border: 3px solid var(--accent);
       box-shadow: 0 0 28px var(--accent-glow);
@@ -142,7 +142,7 @@
     }
     .disc.playing { animation-play-state: running; }
     .disc-logo {
-      width: 68px; height: 68px; border-radius: 50%;
+      width: 72px; height: 72px; border-radius: 50%;
       object-fit: cover; border: 2px solid var(--accent);
       background: var(--bg);
     }
@@ -194,7 +194,7 @@
     }
     .gesture-flash.show { opacity: 1; }
 
-    /* Subtitle Overlay (Audio & Video) */
+    /* Subtitle Overlay */
     .sub-overlay {
       position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 18;
       text-align: center; pointer-events: none;
@@ -206,7 +206,7 @@
     }
     .sub-text:empty { display: none; }
 
-    /* Mini Floating Video (in-app scroll/tab PiP) */
+    /* Mini Floating Video */
     .mini-pip {
       position: fixed; bottom: 82px; right: 12px; width: 176px; z-index: 80;
       background: #000; border: 2px solid var(--accent); border-radius: 12px;
@@ -218,24 +218,26 @@
       padding: 4px 8px; font-size: 12px;
     }
 
-    /* Auto Lyrics Box & Fullscreen Immersive Lyrics */
-    #lyricsBox {
-      display: none; width: 100%; height: 210px; overflow-y: auto;
-      padding: 12px; text-align: center; scroll-behavior: smooth;
+    /* Auto Lyrics Box, Sync Controls & Immersive Mode */
+    #lyricsWrapper {
+      display: none; width: 100%; height: 225px; flex-direction: column;
     }
-    #lyricsBox.immersive {
+    #lyricsWrapper.immersive {
       position: fixed; inset: 0; z-index: 9990; height: 100vh; width: 100vw;
       background: radial-gradient(circle at top, var(--accent-soft), #05080D 75%);
-      padding: 64px 20px 110px;
+      padding: 14px 16px 96px;
     }
-    .immersive-header {
-      display: none; position: fixed; top: 14px; left: 16px; right: 16px; z-index: 9995;
-      justify-content: space-between; align-items: center;
+    .lyrics-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 10px; background: rgba(0,0,0,0.45);
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
     }
-    #lyricsBox.immersive ~ .immersive-header { display: flex; }
+    #lyricsBox {
+      flex: 1; overflow-y: auto; padding: 12px; text-align: center; scroll-behavior: smooth;
+    }
     .lyric-line {
       padding: 6px 8px; font-size: 14px; color: var(--muted);
-      transition: all 0.25s ease; cursor: pointer; border-radius: 8px;
+      transition: all 0.22s ease; cursor: pointer; border-radius: 8px;
     }
     .lyric-line.active {
       color: var(--accent); font-size: 17px; font-weight: 800;
@@ -351,8 +353,8 @@
     .meter-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s; }
 
     .modal-backdrop {
-      display: none; position: fixed; inset: 0; z-index: 100;
-      background: rgba(0,0,0,0.75); align-items: flex-end; justify-content: center;
+      display: none; position: fixed; inset: 0; z-index: 10000;
+      background: rgba(0,0,0,0.78); align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     .modal-sheet {
@@ -364,7 +366,7 @@
       position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
       background: #182232; color: #fff; border: 1px solid var(--accent);
       padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
       white-space: nowrap;
     }
     .toast.show { opacity: 1; }
@@ -373,6 +375,11 @@
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; margin-top: 10px;
     }
+    .lyr-candidate {
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 10px; border-radius: 12px; margin-top: 8px; cursor: pointer;
+    }
+    .lyr-candidate:hover { border-color: var(--accent); }
   </style>
 </head>
 <body>
@@ -410,13 +417,13 @@
       <div class="stage" id="mediaStage">
         <span class="buffer-badge" id="bufferBadge">Buffering...</span>
 
-        <!-- Spinning Disc with logo.png -->
+        <!-- Spinning Disc with Middle Logo (logo.png) -->
         <div class="disc" id="discVisual">
-          <img class="disc-logo" id="discLogoImg" src="logo.png" onerror="this.style.display='none'" alt="" />
+          <img class="disc-logo" id="discLogoImg" src="logo.png" alt="" />
           <div class="disc-hole"></div>
         </div>
 
-        <!-- Video Box with Gesture Controls, Lock, Fit/Zoom, Fullscreen & System PiP -->
+        <!-- Video Box -->
         <div id="videoBox">
           <video id="videoPlayer" playsinline webkit-playsinline></video>
           <div class="gesture-flash" id="gestureFlash">+10s</div>
@@ -431,15 +438,21 @@
           <div class="sub-overlay"><span class="sub-text" id="videoSubText"></span></div>
         </div>
 
-        <!-- Auto Synced Lyrics View -->
-        <div id="lyricsBox">
-          <div style="color:var(--muted);font-size:13px;">Play a song to auto-load synced lyrics 🎤</div>
-        </div>
-        <div class="immersive-header">
-          <span style="font-weight:800;color:var(--accent);">🎤 Immersive Lyrics</span>
-          <div style="display:flex;gap:8px;">
-            <button class="v-pill" onclick="manualSearchLyrics()">🔍 Fix Lyrics</button>
-            <button class="v-pill" onclick="toggleImmersiveLyrics()">✕ Exit</button>
+        <!-- Auto Synced Lyrics Wrapper (with Timing Sync -0.5s/+0.5s, Search & Close) -->
+        <div id="lyricsWrapper">
+          <div class="lyrics-toolbar">
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button class="v-pill" onclick="adjustLyricsOffset(-0.5)" title="Delay lyrics">⏪ -0.5s</button>
+              <span id="lyricsOffsetBadge" style="font-size:11px;color:var(--accent);font-weight:700;">0.0s</span>
+              <button class="v-pill" onclick="adjustLyricsOffset(0.5)" title="Advance lyrics">⏩ +0.5s</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <button class="v-pill" onclick="openLyricsSearchModal()">🔍 Search</button>
+              <button class="v-pill" style="color:var(--danger);" onclick="hideLyricsAndShowDisc()">✕ Hide</button>
+            </div>
+          </div>
+          <div id="lyricsBox">
+            <div style="color:var(--muted);font-size:13px;padding-top:30px;">Play a song to auto-load synced lyrics 🎤</div>
           </div>
         </div>
 
@@ -447,7 +460,7 @@
         <div class="sub-overlay" id="audioSubWrap"><span class="sub-text" id="audioSubText"></span></div>
       </div>
 
-      <!-- Track Meta (Critical IDs preserved for Android Bridge) -->
+      <!-- Track Meta -->
       <div class="track-meta">
         <div class="track-title" id="songTitle">No Song Selected</div>
         <div class="track-sub" id="songSub">VIBE Cloud & Local Player</div>
@@ -473,7 +486,7 @@
         </div>
       </div>
 
-      <!-- Primary Transport Controls (Critical IDs preserved for Android Bridge) -->
+      <!-- Primary Transport Controls -->
       <div class="main-controls">
         <button class="ctrl-btn" id="shuffleBtn" onclick="toggleShuffle()" title="Full-Cycle Shuffle">🔀</button>
         <button class="ctrl-btn" id="prevBtn" onclick="prevSong()" title="Previous">⏮️</button>
@@ -544,13 +557,29 @@
     </div>
   </main>
 
-  <!-- In-App Floating Mini Video (when scrolling down while video plays) -->
+  <!-- In-App Floating Mini Video -->
   <div class="mini-pip" id="miniPipBox">
     <div id="miniPipSlot"></div>
     <div class="mini-pip-controls">
       <span onclick="togglePlay()" style="cursor:pointer;">⏯️</span>
       <span onclick="window.scrollTo({top:0,behavior:'smooth'})" style="cursor:pointer;color:var(--accent);">⬆️ Expand</span>
       <span onclick="closeMiniPip()" style="cursor:pointer;color:var(--danger);">✕</span>
+    </div>
+  </div>
+
+  <!-- Custom In-App Lyrics Search Modal (Fixes broken prompt & wrong song match) -->
+  <div class="modal-backdrop" id="lyricsSearchModal" onclick="if(event.target===this)closeModal('lyricsSearchModal')">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">🎤 Search & Pick Exact Lyrics</h3>
+        <button class="v-pill" onclick="closeModal('lyricsSearchModal')">✕</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:4px;">Type song name + movie/artist (e.g. "Fear Song Devara" or "Inthandham Sita Ramam")</p>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input type="text" id="manualLyricsInput" class="input-field" style="margin-top:0;" placeholder="Enter song & movie name..." onkeydown="if(event.key==='Enter')executeManualLyricsSearch()" />
+        <button class="btn-primary" style="width:auto;margin-top:0;padding:0 16px;" onclick="executeManualLyricsSearch()">Search</button>
+      </div>
+      <div id="lyricsCandidateList" style="margin-top:10px;"></div>
     </div>
   </div>
 
@@ -573,7 +602,6 @@
     <div class="modal-sheet">
       <h3 style="color:var(--accent);">⚙️ GitHub Cloud & Token Lock</h3>
 
-      <!-- Unlocked Token Section (Visible when unlocked) -->
       <div id="tokenUnlockedSection" class="token-lock-box">
         <div style="font-size:12px;color:var(--accent);font-weight:700;">🔓 GitHub Token (Unlocked)</div>
         <input type="text" id="ghTokenInput" class="input-field" placeholder="Paste GitHub Token (ghp_...)" />
@@ -581,7 +609,6 @@
         <button class="btn-secondary" style="border-color:var(--accent);color:var(--accent);" onclick="lockAndHideToken()">🔒 Lock & Hide Token</button>
       </div>
 
-      <!-- Locked Token Section (Visible when token is locked & hidden) -->
       <div id="tokenLockedSection" class="token-lock-box" style="display:none;">
         <div style="font-size:13px;color:var(--accent);font-weight:800;">🔒 GitHub Token is Locked & Hidden</div>
         <p style="font-size:11px;color:var(--muted);margin-top:3px;">Token is saved & working in background. Enter PIN below to view or edit it.</p>
@@ -644,6 +671,8 @@
   let videoFitMode = "contain";
   let lyricsVisible = false;
   let parsedLyrics = [];
+  let lyricsTimeOffset = 0; // +/- seconds adjustment for slow/fast lyrics
+  let lastSearchResults = [];
   let subtitleCues = [];
   let sleepEndTime = 0;
   let sleepInterval = null;
@@ -663,7 +692,7 @@
     if (isLocked) {
       unlockedDiv.style.display = "none";
       lockedDiv.style.display = "block";
-      document.getElementById("ghTokenInput").value = ""; // Hide token from DOM while locked
+      document.getElementById("ghTokenInput").value = "";
       document.getElementById("tokenPinUnlockInput").value = "";
     } else {
       lockedDiv.style.display = "none";
@@ -702,7 +731,7 @@
     }
   }
 
-  /* ================= CLEAN SONG TITLE HELPER (STRIPS 1796139352119 NUMBERS) ================= */
+  /* ================= CLEAN SONG TITLE HELPER ================= */
   function cleanSongDisplayName(rawFileName) {
     return rawFileName
       .replace(/\.[^/.]+$/, "")
@@ -713,12 +742,16 @@
       .trim();
   }
 
-  /* Custom Logo Gallery Override */
+  /* ================= CUSTOM LOGO & MIDDLE DISC RESTORATION ================= */
   function applySavedLogo() {
     const savedLogo = localStorage.getItem("vibe_custom_logo");
     const src = savedLogo || "logo.png";
-    document.getElementById("headerLogoImg").src = src;
-    document.getElementById("discLogoImg").src = src;
+    const hImg = document.getElementById("headerLogoImg");
+    const dImg = document.getElementById("discLogoImg");
+    hImg.style.display = "block";
+    dImg.style.display = "block";
+    hImg.src = src;
+    dImg.src = src;
   }
   function changeCustomLogo(e) {
     const file = e.target.files[0];
@@ -814,7 +847,6 @@
   }
   function closeModal(id) {
     document.getElementById(id).classList.remove("open");
-    // Auto-relock token when settings modal closes if PIN is set
     if (id === "settingsModal" && tokenLockPin && ghToken) {
       refreshTokenLockUI(true);
     }
@@ -1029,7 +1061,7 @@
 
     setupMediaMode(song.isVideo, playUrl, displayTitle, startTimeSec);
     renderSongList();
-    fetchAutoLyrics(displayTitle);
+    if (!song.isVideo) fetchAutoLyrics(displayTitle);
     preloadNextSong(idx);
   }
 
@@ -1051,14 +1083,24 @@
 
     const disc = document.getElementById("discVisual");
     const vBox = document.getElementById("videoBox");
+    const lWrap = document.getElementById("lyricsWrapper");
 
     if (isVideo) {
       disc.style.display = "none";
+      lWrap.style.display = "none";
+      lWrap.classList.remove("immersive");
       vBox.style.display = "block";
       activeMedia = videoEl;
     } else {
       vBox.style.display = "none";
-      disc.style.display = lyricsVisible ? "none" : "flex";
+      if (lyricsVisible) {
+        disc.style.display = "none";
+        lWrap.style.display = "flex";
+      } else {
+        lWrap.style.display = "none";
+        lWrap.classList.remove("immersive");
+        disc.style.display = "flex";
+      }
       activeMedia = audioEl;
     }
 
@@ -1072,6 +1114,10 @@
         activeMedia.currentTime = startTimeSec;
       }
       updateTimeUI();
+      // Re-match lyrics once exact audio duration is known!
+      if (!isVideo && activeMedia.duration) {
+        fetchAutoLyrics(title, activeMedia.duration);
+      }
     };
 
     const playPromise = activeMedia.play();
@@ -1095,7 +1141,6 @@
     document.getElementById("songTitle").textContent = cleanTitle;
     document.getElementById("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
     setupMediaMode(isVid, streamUrl, cleanTitle, 0);
-    if (!isVid) fetchAutoLyrics(cleanTitle);
   };
 
   function togglePlay() {
@@ -1120,7 +1165,6 @@
     document.getElementById("discVisual").classList.toggle("playing", playing);
   }
 
-  /* Full-Cycle Smart Shuffle */
   function nextSong() {
     if (allSongs.length === 0) return;
     let nextIdx;
@@ -1178,10 +1222,12 @@
     document.getElementById("durTime").textContent = formatTime(dur);
     if (dur > 0) document.getElementById("seekBar").value = (cur / dur) * 100;
 
-    if (parsedLyrics.length > 0) {
+    // Sync Lyrics with user timing offset (+ / - seconds)
+    if (parsedLyrics.length > 0 && lyricsVisible) {
+      const adjustedCur = cur + lyricsTimeOffset;
       let activeIdx = -1;
       for (let i = 0; i < parsedLyrics.length; i++) {
-        if (cur >= parsedLyrics[i].time) activeIdx = i;
+        if (adjustedCur >= parsedLyrics[i].time) activeIdx = i;
         else break;
       }
       document.querySelectorAll(".lyric-line").forEach((el, idx) => {
@@ -1226,41 +1272,76 @@
     });
   });
 
-  /* ================= 3 & 13. AUTO SYNCED LYRICS & IMMERSIVE MODE ================= */
-  function toggleLyricsView() {
-    lyricsVisible = !lyricsVisible;
-    document.getElementById("lyricsToggleBtn").classList.toggle("on", lyricsVisible);
-    const lBox = document.getElementById("lyricsBox");
+  /* ================= 3 & 13. FIXED AUTO LYRICS, DURATION MATCH, TIMING SYNC & DISC RESTORE ================= */
+  function hideLyricsAndShowDisc() {
+    lyricsVisible = false;
+    const lWrap = document.getElementById("lyricsWrapper");
     const disc = document.getElementById("discVisual");
+    lWrap.classList.remove("immersive");
+    lWrap.style.display = "none";
+    document.getElementById("lyricsToggleBtn").classList.remove("on");
+    document.getElementById("immersiveBtn").classList.remove("on");
+    if (!isVideoMode) {
+      disc.style.display = "flex";
+      applySavedLogo();
+    }
+  }
+
+  function toggleLyricsView() {
     if (lyricsVisible) {
-      lBox.style.display = "block";
-      disc.style.display = "none";
+      hideLyricsAndShowDisc();
     } else {
-      lBox.classList.remove("immersive");
-      lBox.style.display = "none";
-      if (!isVideoMode) disc.style.display = "flex";
+      lyricsVisible = true;
+      document.getElementById("lyricsToggleBtn").classList.add("on");
+      document.getElementById("discVisual").style.display = "none";
+      document.getElementById("lyricsWrapper").style.display = "flex";
     }
   }
 
   function toggleImmersiveLyrics() {
-    const lBox = document.getElementById("lyricsBox");
-    if (!lyricsVisible) toggleLyricsView();
-    lBox.classList.toggle("immersive");
+    const lWrap = document.getElementById("lyricsWrapper");
+    const immBtn = document.getElementById("immersiveBtn");
+    if (lWrap.classList.contains("immersive")) {
+      lWrap.classList.remove("immersive");
+      immBtn.classList.remove("on");
+    } else {
+      lyricsVisible = true;
+      document.getElementById("lyricsToggleBtn").classList.add("on");
+      document.getElementById("discVisual").style.display = "none";
+      lWrap.style.display = "flex";
+      lWrap.classList.add("immersive");
+      immBtn.classList.add("on");
+    }
   }
 
-  async function fetchAutoLyrics(rawTitle) {
+  function adjustLyricsOffset(delta) {
+    lyricsTimeOffset = Math.round((lyricsTimeOffset + delta) * 10) / 10;
+    const sign = lyricsTimeOffset > 0 ? "+" : "";
+    document.getElementById("lyricsOffsetBadge").textContent = `${sign}${lyricsTimeOffset.toFixed(1)}s`;
+    updateTimeUI();
+  }
+
+  function normalizeLyricQuery(raw) {
+    return cleanSongDisplayName(raw)
+      .replace(/\(.*?\)|\[.*?\]/g, " ")
+      .replace(/320\s*kbps|128\s*kbps|mp3|full\s*video|video\s*song|lyrical|official|audio|hd|4k|telugu|hindi|tamil|song/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  async function fetchAutoLyrics(rawTitle, targetDurationSec = 0) {
     const lBox = document.getElementById("lyricsBox");
     parsedLyrics = [];
-    const cleanQuery = cleanSongDisplayName(rawTitle)
-      .replace(/320kbps|128kbps|mp3|song|full video|lyrical|official/gi, "")
-      .trim();
+    lyricsTimeOffset = 0;
+    document.getElementById("lyricsOffsetBadge").textContent = "0.0s";
 
-    lBox.innerHTML = `<div style="color:var(--muted);padding-top:40px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
+    const cleanQuery = normalizeLyricQuery(rawTitle);
+    lBox.innerHTML = `<div style="color:var(--muted);padding-top:32px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
 
-    const cacheKey = "vibe_lyr_" + cleanQuery.toLowerCase();
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      renderLyricsContent(JSON.parse(cached));
+    // Check saved user-picked lyrics override first
+    const savedOverride = localStorage.getItem("vibe_lyr_pick_" + cleanQuery.toLowerCase());
+    if (savedOverride) {
+      renderLyricsContent(JSON.parse(savedOverride));
       return;
     }
 
@@ -1268,23 +1349,32 @@
       const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanQuery)}`);
       const results = await res.json();
       if (Array.isArray(results) && results.length > 0) {
-        const best = results.find(r => r.syncedLyrics) || results[0];
-        localStorage.setItem(cacheKey, JSON.stringify(best));
+        lastSearchResults = results;
+        // Pick the result whose duration is closest to the playing song (+/- 7 seconds) to prevent wrong-song matches!
+        let best = null;
+        if (targetDurationSec > 0) {
+          const durationMatches = results.filter(r => r.duration && Math.abs(r.duration - targetDurationSec) <= 7);
+          best = durationMatches.find(r => r.syncedLyrics) || durationMatches[0];
+        }
+        if (!best) {
+          best = results.find(r => r.syncedLyrics) || results[0];
+        }
         renderLyricsContent(best);
       } else {
         lBox.innerHTML = `
-          <div style="padding-top:35px;color:var(--muted);font-size:13px;">
+          <div style="padding-top:26px;color:var(--muted);font-size:13px;">
             Lyrics not found for "${cleanQuery}"<br/>
-            <button class="tool-chip on" style="margin-top:10px;" onclick="manualSearchLyrics()">🔍 Search Manually</button>
+            <button class="tool-chip on" style="margin-top:10px;" onclick="openLyricsSearchModal()">🔍 Search Song / Movie Name</button>
           </div>`;
       }
     } catch (e) {
-      lBox.innerHTML = `<div style="padding-top:40px;color:var(--muted);">Offline — unable to fetch lyrics</div>`;
+      lBox.innerHTML = `<div style="padding-top:32px;color:var(--muted);">Offline — unable to fetch lyrics</div>`;
     }
   }
 
   function renderLyricsContent(data) {
     const lBox = document.getElementById("lyricsBox");
+    parsedLyrics = [];
     if (data.syncedLyrics) {
       parsedLyrics = data.syncedLyrics.split("\n").map(line => {
         const m = line.match(/\[(\d+):(\d+\.\d+)\](.*)/);
@@ -1293,16 +1383,64 @@
       }).filter(Boolean);
 
       lBox.innerHTML = parsedLyrics.map(l =>
-        `<div class="lyric-line" onclick="activeMedia.currentTime=${l.time}">${l.text || "♪"}</div>`
-      ).join("") + `<div style="margin-top:14px;"><button class="tool-chip" onclick="manualSearchLyrics()">Wrong lyrics? Search</button></div>`;
+        `<div class="lyric-line" onclick="activeMedia.currentTime=Math.max(0, ${l.time} - lyricsTimeOffset)">${l.text || "♪"}</div>`
+      ).join("") + `<div style="margin-top:14px;"><button class="tool-chip" onclick="openLyricsSearchModal()">Wrong song? Pick another</button></div>`;
     } else if (data.plainLyrics) {
-      lBox.innerHTML = `<div style="white-space:pre-line;font-size:14px;line-height:1.65;color:var(--text);">${data.plainLyrics}</div>`;
+      lBox.innerHTML = `<div style="white-space:pre-line;font-size:14px;line-height:1.65;color:var(--text);">${data.plainLyrics}</div>
+      <div style="margin-top:14px;"><button class="tool-chip" onclick="openLyricsSearchModal()">Search Synced Lyrics</button></div>`;
     }
   }
 
-  function manualSearchLyrics() {
-    const q = prompt("Enter exact song or movie name:");
-    if (q && q.trim()) fetchAutoLyrics(q.trim());
+  /* Custom In-App Lyrics Search Modal (works 100% inside Android WebView) */
+  function openLyricsSearchModal() {
+    const currentTitle = document.getElementById("songTitle").textContent;
+    document.getElementById("manualLyricsInput").value = currentTitle !== "No Song Selected" ? normalizeLyricQuery(currentTitle) : "";
+    openModal("lyricsSearchModal");
+    if (document.getElementById("manualLyricsInput").value) {
+      executeManualLyricsSearch();
+    }
+  }
+
+  async function executeManualLyricsSearch() {
+    const q = document.getElementById("manualLyricsInput").value.trim();
+    const listDiv = document.getElementById("lyricsCandidateList");
+    if (!q) return;
+    listDiv.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;">Searching "${q}"...</div>`;
+
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+      const results = await res.json();
+      if (!Array.isArray(results) || results.length === 0) {
+        listDiv.innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">No results found. Try typing only the movie name or main chorus words.</div>`;
+        return;
+      }
+      lastSearchResults = results;
+      listDiv.innerHTML = results.slice(0, 12).map((r, idx) => `
+        <div class="lyr-candidate" onclick="selectLyricCandidate(${idx})">
+          <div style="font-weight:700;font-size:13px;color:var(--text);">${r.trackName || q}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">
+            ${r.artistName || "Unknown"} ${r.albumName ? "• " + r.albumName : ""} • ${formatTime(r.duration)} • ${r.syncedLyrics ? "⚡ Synced" : "📄 Plain"}
+          </div>
+        </div>
+      `).join("");
+    } catch (e) {
+      listDiv.innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">Network error while searching.</div>`;
+    }
+  }
+
+  function selectLyricCandidate(idx) {
+    const picked = lastSearchResults[idx];
+    if (!picked) return;
+    const currentTitle = normalizeLyricQuery(document.getElementById("songTitle").textContent);
+    if (currentTitle) {
+      localStorage.setItem("vibe_lyr_pick_" + currentTitle.toLowerCase(), JSON.stringify(picked));
+    }
+    lyricsTimeOffset = 0;
+    document.getElementById("lyricsOffsetBadge").textContent = "0.0s";
+    renderLyricsContent(picked);
+    closeModal("lyricsSearchModal");
+    if (!lyricsVisible) toggleLyricsView();
+    showToast("Lyrics applied!");
   }
 
   /* ================= 5. SLEEP TIMER ================= */
@@ -1459,7 +1597,7 @@
     document.getElementById("miniPipBox").style.display = "none";
   }
 
-  /* ================= 16. EXTERNAL SUBTITLES (.SRT / .VTT FOR AUDIO & VIDEO) ================= */
+  /* ================= 16. EXTERNAL SUBTITLES (.SRT / .VTT) ================= */
   function handleSubtitleUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -1495,7 +1633,7 @@
     return 0;
   }
 
-  /* ================= 14. BATCH MULTI-FILE GITHUB UPLOAD (CLEAN FILENAME ONLY — NO NUMBERS) ================= */
+  /* ================= 14. BATCH MULTI-FILE GITHUB UPLOAD ================= */
   function populateUploadRepoSelect() {
     const sel = document.getElementById("uploadRepoSelect");
     sel.innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
@@ -1710,7 +1848,6 @@
 
   /* ================= SETTINGS & REPO CREATION ================= */
   function saveGitHubConfig() {
-    // Only overwrite ghToken if the unlocked input box is currently visible
     const unlockedDiv = document.getElementById("tokenUnlockedSection");
     if (unlockedDiv.style.display !== "none") {
       ghToken = document.getElementById("ghTokenInput").value.trim();
