@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VIBE — Ultimate Media Studio</title>
+  <style>
+    :root {
+      --bg: #06090E;
+      --surface: #0D131D;
+      --surface-2: #141D2B;
+      --border: rgba(255,255,255,0.08);
+      --text: #F2F5F9;
+      --muted: #8E9BAE;
+      --accent: #00E676;
+      --accent-soft: rgba(0, 230, 118, 0.14);
+      --accent-glow: rgba(0, 230, 118, 0.35);
+      --danger: #FF5252;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 86px;
+      transition: background 0.6s ease;
+      overflow-x: hidden;
+    }
+    /* System PiP Mode: Hide all chrome and expand ONLY video to 100% of PiP window */
+    body.in-system-pip .topbar,
+    body.in-system-pip .search-wrap,
+    body.in-system-pip .chips-row,
+    body.in-system-pip .track-meta,
+    body.in-system-pip .quick-tools,
+    body.in-system-pip .seek-row,
+    body.in-system-pip .main-controls,
+    body.in-system-pip .section-head,
+    body.in-system-pip .song-list,
+    body.in-system-pip .bottom-nav,
+    body.in-system-pip .video-overlay-bar,
+    body.in-system-pip .mini-pip {
+      display: none !important;
+    }
+    body.in-system-pip { padding: 0 !important; background: #000 !important; overflow: hidden !important; }
+    body.in-system-pip #videoBox {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+      z-index: 99999 !important; border-radius: 0 !important; display: flex !important;
+      align-items: center !important; justify-content: center !important; background: #000 !important;
+    }
+    body.in-system-pip #videoPlayer {
+      width: 100vw !important; height: 100vh !important; max-height: 100vh !important; object-fit: contain !important;
+    }
+
+    /* Header & Logo */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(6, 9, 14, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: 1px; }
+    .brand-logo-wrap {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      background: #0A1018; transition: all 0.6s ease;
+    }
+    .brand-logo-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-badge {
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent); padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 700;
+      transition: all 0.5s ease;
+    }
+    .icon-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); width: 36px; height: 36px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; cursor: pointer;
+    }
+    .icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+    /* Search & Filter Bar */
+    .search-wrap { padding: 10px 16px 4px; }
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px;
+    }
+    .search-box input {
+      background: transparent; border: none; outline: none;
+      color: var(--text); width: 100%; font-size: 14px;
+    }
+    .chips-row {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px;
+      scrollbar-width: none;
+    }
+    .chips-row::-webkit-scrollbar { display: none; }
+    .chip {
+      white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .chip.active {
+      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+    }
+
+    /* Player Card & Rotating Logo Disc */
+    .player-card {
+      margin: 8px 16px 14px;
+      background: linear-gradient(160deg, var(--surface) 0%, #090D14 100%);
+      border: 1px solid var(--border);
+      border-radius: 22px; padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 24px var(--accent-soft);
+      transition: box-shadow 0.6s ease, border-color 0.6s ease;
+      position: relative;
+    }
+    .stage {
+      position: relative; width: 100%; min-height: 190px;
+      border-radius: 16px; overflow: hidden;
+      background: #04070B; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .disc {
+      position: relative;
+      width: 134px; height: 134px; border-radius: 50%;
+      background: conic-gradient(from 0deg, #101722, var(--accent-soft), #101722, var(--accent-soft), #101722);
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 28px var(--accent-glow);
+      display: flex; align-items: center; justify-content: center;
+      animation: spin 14s linear infinite;
+      animation-play-state: paused;
+      transition: border-color 0.6s ease, box-shadow 0.6s ease;
+      overflow: hidden;
+    }
+    .disc.playing { animation-play-state: running; }
+    .disc-logo {
+      width: 68px; height: 68px; border-radius: 50%;
+      object-fit: cover; border: 2px solid var(--accent);
+      background: var(--bg);
+    }
+    .disc-hole {
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--bg); border: 2px solid var(--accent);
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    .buffer-badge {
+      display: none; position: absolute; top: 10px; right: 10px; z-index: 22;
+      background: rgba(0,0,0,0.8); color: var(--accent);
+      border: 1px solid var(--accent); padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .buffer-badge.show { display: inline-block; }
+
+    /* Video Stage & Gestures */
+    #videoBox {
+      display: none; position: relative; width: 100%; background: #000;
+      border-radius: 14px; overflow: hidden;
+    }
+    #videoBox.fullscreen-mode {
+      position: fixed; inset: 0; z-index: 9999; border-radius: 0;
+      width: 100vw; height: 100vh; display: flex !important;
+      align-items: center; justify-content: center; background: #000;
+    }
+    #videoPlayer {
+      width: 100%; max-height: 250px; object-fit: contain; display: block;
+      transition: transform 0.2s ease;
+    }
+    #videoBox.fullscreen-mode #videoPlayer {
+      width: 100%; height: 100%; max-height: 100vh;
+    }
+    .video-overlay-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      pointer-events: auto;
+    }
+    .v-pill {
+      background: rgba(0,0,0,0.68); color: #fff; border: 1px solid rgba(255,255,255,0.22);
+      padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .gesture-flash {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.75); color: var(--accent);
+      padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 15px;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 25;
+    }
+    .gesture-flash.show { opacity: 1; }
+
+    /* Subtitle Overlay (Audio & Video) */
+    .sub-overlay {
+      position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 18;
+      text-align: center; pointer-events: none;
+    }
+    .sub-text {
+      display: inline-block; background: rgba(0,0,0,0.75); color: #FFF;
+      padding: 4px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4;
+      max-width: 95%;
+    }
+    .sub-text:empty { display: none; }
+
+    /* Mini Floating Video (in-app scroll/tab PiP) */
+    .mini-pip {
+      position: fixed; bottom: 82px; right: 12px; width: 176px; z-index: 80;
+      background: #000; border: 2px solid var(--accent); border-radius: 12px;
+      overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.8);
+      display: none;
+    }
+    .mini-pip-controls {
+      display: flex; justify-content: space-between; background: rgba(13,19,29,0.95);
+      padding: 4px 8px; font-size: 12px;
+    }
+
+    /* Auto Lyrics Box & Fullscreen Immersive Lyrics */
+    #lyricsBox {
+      display: none; width: 100%; height: 210px; overflow-y: auto;
+      padding: 12px; text-align: center; scroll-behavior: smooth;
+    }
+    #lyricsBox.immersive {
+      position: fixed; inset: 0; z-index: 9990; height: 100vh; width: 100vw;
+      background: radial-gradient(circle at top, var(--accent-soft), #05080D 75%);
+      padding: 64px 20px 110px;
+    }
+    .immersive-header {
+      display: none; position: fixed; top: 14px; left: 16px; right: 16px; z-index: 9995;
+      justify-content: space-between; align-items: center;
+    }
+    #lyricsBox.immersive ~ .immersive-header { display: flex; }
+    .lyric-line {
+      padding: 6px 8px; font-size: 14px; color: var(--muted);
+      transition: all 0.25s ease; cursor: pointer; border-radius: 8px;
+    }
+    .lyric-line.active {
+      color: var(--accent); font-size: 17px; font-weight: 800;
+      transform: scale(1.03); text-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    /* Track Info & Controls */
+    .track-meta { text-align: center; margin-bottom: 10px; }
+    .track-title { font-size: 16px; font-weight: 800; line-height: 1.35; word-break: break-word; }
+    .track-sub { font-size: 12px; color: var(--accent); margin-top: 3px; font-weight: 600; }
+
+    .quick-tools {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px;
+    }
+    .tool-chip {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 5px 9px; border-radius: 10px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tool-chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+    .seek-row { margin-bottom: 12px; }
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; height: 5px;
+      background: #1E293B; border-radius: 999px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 10px var(--accent); cursor: pointer;
+    }
+    .time-row {
+      display: flex; justify-content: space-between; font-size: 11px;
+      color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums;
+    }
+
+    .main-controls {
+      display: flex; align-items: center; justify-content: space-around; margin-top: 6px;
+    }
+    .ctrl-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); width: 42px; height: 42px; border-radius: 50%;
+      font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .ctrl-btn.active { color: var(--accent); border-color: var(--accent); }
+    .play-btn {
+      width: 60px; height: 60px; border-radius: 50%; border: none;
+      background: var(--accent); color: #04100A; font-size: 22px; font-weight: 900;
+      box-shadow: 0 0 22px var(--accent-glow); cursor: pointer;
+      transition: background 0.5s ease, box-shadow 0.5s ease;
+    }
+
+    /* Section & Song List */
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 16px 8px; gap: 8px;
+    }
+    .section-title { font-size: 15px; font-weight: 800; color: var(--accent); }
+    .sort-select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 10px; font-size: 12px; outline: none;
+    }
+    .song-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+    .song-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 11px 13px; border-radius: 14px; cursor: pointer;
+    }
+    .song-item.playing { border-color: var(--accent); background: var(--accent-soft); }
+    .song-info { flex: 1; min-width: 0; }
+    .song-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .song-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Views & Bottom Nav */
+    .view { display: none; }
+    .view.active { display: block; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      display: flex; justify-content: space-around;
+      background: rgba(10, 15, 24, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); padding: 8px 4px;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+      padding: 4px 10px; border-radius: 12px;
+    }
+    .nav-item.active { color: var(--accent); background: var(--accent-soft); }
+
+    /* Cards & Modals */
+    .card {
+      margin: 10px 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px;
+    }
+    .btn-primary {
+      width: 100%; padding: 12px; border-radius: 12px; border: none;
+      background: var(--accent); color: #05110A; font-weight: 800; font-size: 14px;
+      cursor: pointer; margin-top: 8px;
+    }
+    .btn-secondary {
+      width: 100%; padding: 10px; border-radius: 12px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 8px;
+    }
+    .input-field {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); font-size: 14px; margin-top: 8px; outline: none;
+    }
+    .meter-bar {
+      width: 100%; height: 8px; background: #1B2536; border-radius: 999px;
+      overflow: hidden; margin-top: 6px;
+    }
+    .meter-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.75); align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto;
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0; padding: 18px;
+    }
+    .toast {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      background: #182232; color: #fff; border: 1px solid var(--accent);
+      padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    /* App Lock Screen Overlay */
+    #appLockOverlay {
+      display: none; position: fixed; inset: 0; z-index: 99990;
+      background: var(--bg); flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center;
+    }
+    #appLockOverlay.locked { display: flex; }
+  </style>
+</head>
+<body>
+
+  <!-- App PIN Lock Screen -->
+  <div id="appLockOverlay">
+    <div style="font-size:44px;margin-bottom:10px;">🔒</div>
+    <h2 style="color:var(--accent);margin-bottom:6px;">VIBE Locked</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Enter your PIN to unlock VIBE & GitHub Cloud</p>
+    <input type="password" id="unlockPinInput" inputmode="numeric" class="input-field" style="max-width:240px;text-align:center;font-size:20px;letter-spacing:6px;" placeholder="••••" />
+    <button class="btn-primary" style="max-width:240px;margin-top:12px;" onclick="verifyAppUnlock()">Unlock</button>
+  </div>
+
+  <!-- Top Header with App Logo & Lock Button -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap" onclick="document.getElementById('logoPickerInput').click()" title="Tap to change logo">
+        <img id="headerLogoImg" src="logo.png" onerror="this.style.display='none'" alt="VIBE" />
+      </div>
+      <span>VIBE</span>
+    </div>
+    <div class="top-actions">
+      <span class="pill-badge" id="totalCountBadge">0 Songs</span>
+      <button class="icon-btn" id="lockTopBtn" onclick="handleTopLockClick()" title="Lock App">🔒</button>
+      <button class="icon-btn" id="sleepTopBtn" onclick="openModal('sleepModal')" title="Sleep Timer">⏱️</button>
+      <button class="icon-btn" onclick="openModal('settingsModal')" title="Repo & Storage">⋮</button>
+    </div>
+  </header>
+  <input type="file" id="logoPickerInput" accept="image/*" style="display:none" onchange="changeCustomLogo(event)" />
+
+  <!-- HOME VIEW -->
+  <main id="view-home" class="view active">
+    <div class="search-wrap">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="searchInput" placeholder="Search songs, repos, or artists..." oninput="renderSongList()" />
+      </div>
+    </div>
+
+    <!-- Repo-Wise Quick Filter Chips -->
+    <div class="chips-row" id="repoFilterChips"></div>
+
+    <!-- Main Player Card -->
+    <section class="player-card" id="playerCard">
+      <div class="stage" id="mediaStage">
+        <span class="buffer-badge" id="bufferBadge">Buffering...</span>
+
+        <!-- Spinning Disc with logo.png -->
+        <div class="disc" id="discVisual">
+          <img class="disc-logo" id="discLogoImg" src="logo.png" onerror="this.style.display='none'" alt="" />
+          <div class="disc-hole"></div>
+        </div>
+
+        <!-- Video Box with Gesture Controls, Lock, Fit/Zoom, Fullscreen & System PiP -->
+        <div id="videoBox">
+          <video id="videoPlayer" playsinline webkit-playsinline></video>
+          <div class="gesture-flash" id="gestureFlash">+10s</div>
+          <div class="video-overlay-bar" id="videoOverlayBar">
+            <div style="display:flex;gap:5px;">
+              <button class="v-pill" id="vLockBtn" onclick="toggleVideoLock()">🔓 Lock</button>
+              <button class="v-pill" id="vFitBtn" onclick="cycleVideoFit()">Fit</button>
+              <button class="v-pill" onclick="triggerSystemPiP()" title="Floating Window">⧉ PiP</button>
+            </div>
+            <button class="v-pill" id="vFullBtn" onclick="toggleVideoFullscreen()">⛶ Full</button>
+          </div>
+          <div class="sub-overlay"><span class="sub-text" id="videoSubText"></span></div>
+        </div>
+
+        <!-- Auto Synced Lyrics View -->
+        <div id="lyricsBox">
+          <div style="color:var(--muted);font-size:13px;">Play a song to auto-load synced lyrics 🎤</div>
+        </div>
+        <div class="immersive-header">
+          <span style="font-weight:800;color:var(--accent);">🎤 Immersive Lyrics</span>
+          <div style="display:flex;gap:8px;">
+            <button class="v-pill" onclick="manualSearchLyrics()">🔍 Fix Lyrics</button>
+            <button class="v-pill" onclick="toggleImmersiveLyrics()">✕ Exit</button>
+          </div>
+        </div>
+
+        <!-- Audio Subtitle Overlay (.srt/.vtt for audio) -->
+        <div class="sub-overlay" id="audioSubWrap"><span class="sub-text" id="audioSubText"></span></div>
+      </div>
+
+      <!-- Track Meta (Critical IDs preserved for Android Bridge) -->
+      <div class="track-meta">
+        <div class="track-title" id="songTitle">No Song Selected</div>
+        <div class="track-sub" id="songSub">VIBE Cloud & Local Player</div>
+      </div>
+
+      <!-- Quick Media Tools Row -->
+      <div class="quick-tools">
+        <button class="tool-chip" id="lyricsToggleBtn" onclick="toggleLyricsView()">🎤 Lyrics</button>
+        <button class="tool-chip" id="immersiveBtn" onclick="toggleImmersiveLyrics()">🌌 Full Lyrics</button>
+        <button class="tool-chip" id="speedBtn" onclick="cyclePlaybackSpeed()">⚡ 1.0x</button>
+        <button class="tool-chip" id="boostBtn" onclick="cycleAudioBoost()">🔊 100%</button>
+        <button class="tool-chip" onclick="document.getElementById('srtFileInput').click()">💬 .SRT Sub</button>
+        <input type="file" id="srtFileInput" accept=".srt,.vtt" style="display:none" onchange="handleSubtitleUpload(event)" />
+      </div>
+
+      <!-- Progress Seekbar -->
+      <div class="seek-row">
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" oninput="seekMedia(this.value)" />
+        <div class="time-row">
+          <span id="curTime">0:00</span>
+          <span id="sleepCountdownLabel" style="color:var(--accent);font-weight:700;"></span>
+          <span id="durTime">0:00</span>
+        </div>
+      </div>
+
+      <!-- Primary Transport Controls (Critical IDs preserved for Android Bridge) -->
+      <div class="main-controls">
+        <button class="ctrl-btn" id="shuffleBtn" onclick="toggleShuffle()" title="Full-Cycle Shuffle">🔀</button>
+        <button class="ctrl-btn" id="prevBtn" onclick="prevSong()" title="Previous">⏮️</button>
+        <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+        <button class="ctrl-btn" id="nextBtn" onclick="nextSong()" title="Next">⏭️</button>
+        <button class="ctrl-btn" id="repeatBtn" onclick="toggleRepeat()" title="Repeat">🔁</button>
+      </div>
+    </section>
+
+    <!-- Up Next & Sort Filter -->
+    <div class="section-head">
+      <div class="section-title" id="listHeaderTitle">Up Next (All Songs)</div>
+      <select class="sort-select" id="sortSelect" onchange="renderSongList()">
+        <option value="az">🔤 Name (A – Z)</option>
+        <option value="za">🔠 Name (Z – A)</option>
+        <option value="newest">🕒 Newest Added</option>
+        <option value="oldest">🕰️ Oldest First</option>
+      </select>
+    </div>
+
+    <div class="song-list" id="songList"></div>
+  </main>
+
+  <!-- ADD SONG / BATCH GITHUB UPLOAD VIEW -->
+  <main id="view-add" class="view">
+    <div class="card">
+      <h3 style="color:var(--accent);">☁️ Batch Upload to GitHub Repo</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Uploads clean song filenames (no timestamp numbers added).</p>
+      <select class="input-field" id="uploadRepoSelect"></select>
+      <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple class="input-field" />
+      <button class="btn-primary" id="batchUploadBtn" onclick="startBatchGitHubUpload()">⬆️ Upload Selected Files</button>
+      <div id="uploadStatusText" style="font-size:12px;color:var(--accent);margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="color:var(--accent);">📱 Play Local Phone Files (Instant)</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select local audio or video files from phone memory without uploading.</p>
+      <input type="file" id="localMediaInput" accept="audio/*,video/*" multiple class="input-field" onchange="loadLocalFiles(event)" />
+    </div>
+  </main>
+
+  <!-- LIBRARY & PLAYLISTS VIEW -->
+  <main id="view-library" class="view">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">📚 Playlists & Offline Cache</h3>
+        <button class="tool-chip on" onclick="createNewPlaylist()">+ New</button>
+      </div>
+      <div id="playlistContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <!-- Repository Storage & Song Count Dashboard -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">💾 Repository Storage & Counts</h3>
+        <button class="tool-chip" onclick="refreshRepoStats(true)">🔄 Refresh</button>
+      </div>
+      <div id="repoStatsContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+
+    <!-- Smart Duplicate Detector & GitHub Number/Tag Auto-Rename -->
+    <div class="card">
+      <h3 style="color:var(--accent);">🧹 Repo Maintenance Tools</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Remove leading numbers (like 1796139352119) & messy tags permanently on GitHub, or scan duplicates.</p>
+      <button class="btn-primary" onclick="autoRenameMessySongs()">✨ Strip Numbers & Clean Names on GitHub</button>
+      <button class="btn-secondary" onclick="scanDuplicates()">🔍 Scan Duplicate Songs</button>
+      <div id="duplicateResults" style="margin-top:10px;"></div>
+    </div>
+  </main>
+
+  <!-- In-App Floating Mini Video (when scrolling down while video plays) -->
+  <div class="mini-pip" id="miniPipBox">
+    <div id="miniPipSlot"></div>
+    <div class="mini-pip-controls">
+      <span onclick="togglePlay()" style="cursor:pointer;">⏯️</span>
+      <span onclick="window.scrollTo({top:0,behavior:'smooth'})" style="cursor:pointer;color:var(--accent);">⬆️ Expand</span>
+      <span onclick="closeMiniPip()" style="cursor:pointer;color:var(--danger);">✕</span>
+    </div>
+  </div>
+
+  <!-- Sleep Timer Modal -->
+  <div class="modal-backdrop" id="sleepModal" onclick="if(event.target===this)closeModal('sleepModal')">
+    <div class="modal-sheet">
+      <h3 style="color:var(--accent);margin-bottom:10px;">⏱️ Sleep Timer</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn-secondary" onclick="setSleepTimer(15)">15 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(30)">30 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(45)">45 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(60)">60 Minutes</button>
+      </div>
+      <button class="btn-secondary" style="color:var(--danger);" onclick="setSleepTimer(0)">Turn Off Timer</button>
+    </div>
+  </div>
+
+  <!-- Settings, Lock PIN & Repo Manager Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
+    <div class="modal-sheet">
+      <h3 style="color:var(--accent);">⚙️ GitHub Cloud & App Lock</h3>
+      <input type="password" id="ghTokenInput" class="input-field" placeholder="GitHub Personal Access Token (ghp_...)" />
+      <input type="text" id="ghUserInput" class="input-field" placeholder="GitHub Username (e.g. Bala11krishna)" />
+      <input type="text" id="ghReposInput" class="input-field" placeholder="Repos comma-separated (e.g. My-songs, Telugu)" />
+      <button class="btn-primary" onclick="saveGitHubConfig()">💾 Save & Sync Repositories</button>
+
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--accent);">🔒 App & Token Privacy Lock</h4>
+        <input type="password" id="setPinInput" inputmode="numeric" class="input-field" placeholder="Set 4-digit PIN (leave blank to disable)" />
+        <button class="btn-secondary" onclick="saveAppPin()">🔐 Save PIN & Lock Now</button>
+        <button class="btn-secondary" style="color:var(--danger);" onclick="removeAppPin()">🔓 Remove PIN Lock</button>
+      </div>
+
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--muted);">Create New Music Repository</h4>
+        <input type="text" id="newRepoNameInput" class="input-field" placeholder="New repo name (e.g. Telugu-Hits-2)" />
+        <button class="btn-secondary" onclick="createGitHubRepo()">➕ Create Repository on GitHub</button>
+      </div>
+
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--muted);">Custom App Logo (Gallery Override)</h4>
+        <button class="btn-secondary" onclick="document.getElementById('logoPickerInput').click()">🖼️ Pick Logo from Gallery</button>
+        <button class="btn-secondary" onclick="resetCustomLogo()">↺ Reset to Default logo.png</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>Home</span></div>
+    <div class="nav-item" id="nav-add" onclick="switchTab('add')"><span>➕</span><span>Add / Upload</span></div>
+    <div class="nav-item" id="nav-library" onclick="switchTab('library')"><span>📚</span><span>Library & Storage</span></div>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <audio id="audioPlayer" crossorigin="anonymous" preload="metadata"></audio>
+  <audio id="nextPreloader" preload="auto" style="display:none;"></audio>
+
+<script>
+  /* ================= STATE & CONFIG ================= */
+  const DEFAULT_USER = "Bala11krishna";
+  const DEFAULT_REPOS = ["My-songs"];
+  let ghToken = localStorage.getItem("vibe_gh_token") || "";
+  let ghUser = localStorage.getItem("vibe_gh_user") || DEFAULT_USER;
+  let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS));
+  let appPin = localStorage.getItem("vibe_app_pin") || "";
+
+  let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
+  let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
+  let activeRepoFilter = "ALL";
+  let activePlaylistFilter = null;
+
+  let currentIndex = -1;
+  let currentRawFallbackUrl = "";
+  var isVideoMode = false;
+  let isShuffle = false;
+  let shuffleHistory = new Set();
+  let isRepeat = false;
+  let playbackSpeed = 1.0;
+  let audioBoostLevel = 1.0;
+  let videoLocked = false;
+  let videoFitMode = "contain";
+  let lyricsVisible = false;
+  let parsedLyrics = [];
+  let subtitleCues = [];
+  let sleepEndTime = 0;
+  let sleepInterval = null;
+  let lastTrackHue = -1;
+
+  const audioEl = document.getElementById("audioPlayer");
+  const videoEl = document.getElementById("videoPlayer");
+  const nextPreloader = document.getElementById("nextPreloader");
+  var activeMedia = audioEl;
+
+  /* ================= APP LOCK / UNLOCK ================= */
+  function initAppLock() {
+    if (appPin) {
+      document.getElementById("appLockOverlay").classList.add("locked");
+      document.getElementById("lockTopBtn").classList.add("active");
+    }
+  }
+  function handleTopLockClick() {
+    if (appPin) {
+      document.getElementById("appLockOverlay").classList.add("locked");
+      document.getElementById("unlockPinInput").value = "";
+    } else {
+      openModal("settingsModal");
+      showToast("Set a 4-digit PIN below to lock VIBE");
+    }
+  }
+  function saveAppPin() {
+    const val = document.getElementById("setPinInput").value.trim();
+    if (!val || val.length < 4) {
+      showToast("Enter at least 4 digits for PIN");
+      return;
+    }
+    appPin = val;
+    localStorage.setItem("vibe_app_pin", appPin);
+    document.getElementById("lockTopBtn").classList.add("active");
+    closeModal("settingsModal");
+    document.getElementById("appLockOverlay").classList.add("locked");
+  }
+  function removeAppPin() {
+    appPin = "";
+    localStorage.removeItem("vibe_app_pin");
+    document.getElementById("lockTopBtn").classList.remove("active");
+    showToast("PIN Lock Removed");
+  }
+  function verifyAppUnlock() {
+    const entered = document.getElementById("unlockPinInput").value.trim();
+    if (entered === appPin) {
+      document.getElementById("appLockOverlay").classList.remove("locked");
+      document.getElementById("unlockPinInput").value = "";
+      showToast("Unlocked 🔓");
+    } else {
+      showToast("Wrong PIN ❌");
+    }
+  }
+  initAppLock();
+
+  /* ================= CLEAN SONG TITLE HELPER (STRIPS 1796139352119 NUMBERS) ================= */
+  function cleanSongDisplayName(rawFileName) {
+    return rawFileName
+      .replace(/\.[^/.]+$/, "")                     // remove extension
+      .replace(/^\d{8,16}[\s_-]*/g, "")             // strip leading epoch timestamps like 1796139352119
+      .replace(/\[.*?\]|\(.*?kbps.*?\)/gi, "")      // strip bracket tags & bitrate
+      .replace(/[_-]+/g, " ")                       // underscores/dashes to spaces
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /* Custom Logo Gallery Override */
+  function applySavedLogo() {
+    const savedLogo = localStorage.getItem("vibe_custom_logo");
+    const src = savedLogo || "logo.png";
+    document.getElementById("headerLogoImg").src = src;
+    document.getElementById("discLogoImg").src = src;
+  }
+  function changeCustomLogo(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      localStorage.setItem("vibe_custom_logo", reader.result);
+      applySavedLogo();
+      showToast("Custom logo updated!");
+    };
+    reader.readAsDataURL(file);
+  }
+  function resetCustomLogo() {
+    localStorage.removeItem("vibe_custom_logo");
+    applySavedLogo();
+    showToast("Reset to default logo.png");
+  }
+  applySavedLogo();
+
+  /* Web Audio API for 200% Audio Boost */
+  let audioCtx = null, gainNode = null, audioSourceConnected = false, videoSourceConnected = false;
+  function ensureAudioBoost(mediaElement) {
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = audioBoostLevel;
+        gainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (mediaElement === audioEl && !audioSourceConnected) {
+        audioCtx.createMediaElementSource(audioEl).connect(gainNode);
+        audioSourceConnected = true;
+      } else if (mediaElement === videoEl && !videoSourceConnected) {
+        audioCtx.createMediaElementSource(videoEl).connect(gainNode);
+        videoSourceConnected = true;
+      }
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  /* ================= 19. INFINITE DYNAMIC COLOR PER SONG ================= */
+  function applyDynamicSongColor(seedText) {
+    let hash = 0;
+    for (let i = 0; i < seedText.length; i++) {
+      hash = seedText.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    let hue = Math.abs(hash * 137.508) % 360;
+    if (lastTrackHue >= 0 && Math.abs(hue - lastTrackHue) < 28) {
+      hue = (hue + 73) % 360;
+    }
+    lastTrackHue = hue;
+    const accent = `hsl(${hue.toFixed(1)}, 88%, 56%)`;
+    const soft = `hsla(${hue.toFixed(1)}, 88%, 56%, 0.15)`;
+    const glow = `hsla(${hue.toFixed(1)}, 88%, 56%, 0.38)`;
+    const bgTint = `hsl(${hue.toFixed(1)}, 28%, 5%)`;
+
+    const root = document.documentElement;
+    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--accent-soft", soft);
+    root.style.setProperty("--accent-glow", glow);
+    root.style.setProperty("--bg", bgTint);
+  }
+
+  /* ================= NAVIGATION & MODALS ================= */
+  function switchTab(tab) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+    document.getElementById("view-" + tab).classList.add("active");
+    document.getElementById("nav-" + tab).classList.add("active");
+    if (tab === "library") {
+      renderPlaylists();
+      refreshRepoStats(false);
+    }
+    if (tab === "add") populateUploadRepoSelect();
+    checkMiniPipVisibility();
+  }
+  function openModal(id) {
+    if (id === "settingsModal") {
+      document.getElementById("ghTokenInput").value = ghToken;
+      document.getElementById("ghUserInput").value = ghUser;
+      document.getElementById("ghReposInput").value = ghRepos.join(", ");
+      document.getElementById("setPinInput").value = appPin;
+    }
+    document.getElementById(id).classList.add("open");
+  }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  /* ================= FAST JSDELIVR CDN + GITHUB RAW FALLBACK ================= */
+  function toFastCdnUrl(user, repo, fileName, fileSize, rawUrl) {
+    if (fileSize && fileSize < 20 * 1024 * 1024) {
+      return `https://cdn.jsdelivr.net/gh/${user}/${repo}@main/${encodeURIComponent(fileName)}`;
+    }
+    return rawUrl;
+  }
+
+  function switchToRawFallback() {
+    if (currentRawFallbackUrl && activeMedia.src !== currentRawFallbackUrl) {
+      const curTime = activeMedia.currentTime || 0;
+      activeMedia.src = currentRawFallbackUrl;
+      activeMedia.currentTime = curTime;
+      activeMedia.play().catch(() => {});
+      currentRawFallbackUrl = "";
+    }
+  }
+
+  /* ================= GITHUB SYNC, STORAGE METER & SONG COUNT ================= */
+  async function syncAllRepositories() {
+    const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
+    let fetched = [];
+    let repoStats = {};
+
+    for (const repo of ghRepos) {
+      try {
+        const metaRes = await fetch(`https://api.github.com/repos/${ghUser}/${repo}`, { headers });
+        const metaJson = metaRes.ok ? await metaRes.json() : {};
+        const sizeKB = metaJson.size || 0;
+
+        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/`, { headers });
+        if (!res.ok) continue;
+        const files = await res.json();
+        let count = 0;
+        let indexOrder = 0;
+
+        for (const f of files) {
+          if (f.type === "file" && /\.(mp3|m4a|wav|ogg|aac|flac|mp4|mkv|webm)$/i.test(f.name)) {
+            count++;
+            indexOrder++;
+            const rawUrl = f.download_url;
+            const cdnUrl = toFastCdnUrl(ghUser, repo, f.name, f.size, rawUrl);
+            const cleanName = cleanSongDisplayName(f.name);
+            // Extract numeric timestamp if present so "Newest Added" sort is exact
+            const tsMatch = f.name.match(/^(\d{10,16})/);
+            const addedTimestamp = tsMatch ? parseInt(tsMatch[1], 10) : indexOrder;
+
+            fetched.push({
+              id: `${repo}/${f.name}`,
+              name: cleanName || f.name,
+              fileName: f.name,
+              repo: repo,
+              url: cdnUrl,
+              rawUrl: rawUrl,
+              sha: f.sha,
+              size: f.size || 0,
+              addedAt: addedTimestamp,
+              isVideo: /\.(mp4|mkv|webm)$/i.test(f.name)
+            });
+          }
+        }
+        repoStats[repo] = { sizeMB: (sizeKB / 1024).toFixed(1), count };
+      } catch (e) {}
+    }
+
+    if (fetched.length > 0) {
+      allSongs = fetched;
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs));
+    }
+    localStorage.setItem("vibe_repo_stats", JSON.stringify(repoStats));
+    renderRepoChips();
+    renderSongList();
+    refreshRepoStats(false);
+  }
+
+  function renderRepoChips() {
+    const row = document.getElementById("repoFilterChips");
+    const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
+    let html = `<div class="chip ${activeRepoFilter === 'ALL' && !activePlaylistFilter ? 'active' : ''}" onclick="setRepoFilter('ALL')">All (${allSongs.length})</div>`;
+    for (const r of ghRepos) {
+      const cnt = repoStats[r]?.count ?? allSongs.filter(s => s.repo === r).length;
+      html += `<div class="chip ${activeRepoFilter === r ? 'active' : ''}" onclick="setRepoFilter('${r}')">${r} (${cnt})</div>`;
+    }
+    html += `<div class="chip ${activePlaylistFilter === 'Favorites' ? 'active' : ''}" onclick="setPlaylistFilter('Favorites')">❤️ Favorites (${(playlists.Favorites || []).length})</div>`;
+    row.innerHTML = html;
+    document.getElementById("totalCountBadge").textContent = `${allSongs.length} Songs`;
+  }
+
+  function setRepoFilter(repo) {
+    activeRepoFilter = repo;
+    activePlaylistFilter = null;
+    document.getElementById("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
+    renderRepoChips();
+    renderSongList();
+  }
+
+  function setPlaylistFilter(plName) {
+    activePlaylistFilter = plName;
+    activeRepoFilter = "ALL";
+    document.getElementById("listHeaderTitle").textContent = `Playlist: ${plName}`;
+    renderRepoChips();
+    renderSongList();
+  }
+
+  async function refreshRepoStats(forceFetch) {
+    if (forceFetch) await syncAllRepositories();
+    const container = document.getElementById("repoStatsContainer");
+    const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
+    container.innerHTML = ghRepos.map(r => {
+      const st = repoStats[r] || { sizeMB: "0.0", count: allSongs.filter(s => s.repo === r).length };
+      const used = parseFloat(st.sizeMB);
+      const pct = Math.min(100, (used / 1000) * 100).toFixed(1);
+      const freeMB = Math.max(0, 1000 - used).toFixed(1);
+      return `
+        <div style="background:var(--bg);padding:10px;border-radius:12px;border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+            <span>📁 ${r}</span>
+            <span style="color:var(--accent);">${st.count} Songs</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+            Used: <b>${used} MB</b> / 1000 MB &nbsp;|&nbsp; Balance: <b>${freeMB} MB</b>
+          </div>
+          <div class="meter-bar"><div class="meter-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* ================= 4. NATURAL A-Z & DATE SORTING ================= */
+  function getFilteredSortedSongs() {
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    const sortBy = document.getElementById("sortSelect").value;
+    let list = [...allSongs];
+
+    if (activePlaylistFilter) {
+      const ids = new Set(playlists[activePlaylistFilter] || []);
+      list = list.filter(s => ids.has(s.id));
+    } else if (activeRepoFilter !== "ALL") {
+      list = list.filter(s => s.repo === activeRepoFilter);
+    }
+
+    if (q) {
+      list = list.filter(s => s.name.toLowerCase().includes(q) || s.repo.toLowerCase().includes(q));
+    }
+
+    if (sortBy === "az") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    else if (sortBy === "za") list.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: "base" }));
+    else if (sortBy === "newest") list.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    else if (sortBy === "oldest") list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+
+    return list;
+  }
+
+  function renderSongList() {
+    const list = getFilteredSortedSongs();
+    const container = document.getElementById("songList");
+    const currentSong = allSongs[currentIndex];
+    const favs = new Set(playlists.Favorites || []);
+
+    if (list.length === 0) {
+      container.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">No songs found</div>`;
+      return;
+    }
+
+    container.innerHTML = list.map((song, idx) => {
+      const isPlaying = currentSong && currentSong.id === song.id;
+      const isFav = favs.has(song.id);
+      const displayTitle = cleanSongDisplayName(song.fileName || song.name);
+      return `
+        <div class="song-item ${isPlaying ? 'playing' : ''}" onclick="playSongById('${song.id.replace(/'/g, "\\'")}')">
+          <div class="song-info">
+            <div class="song-name">${idx + 1}. ${displayTitle}</div>
+            <div class="song-sub">${song.isVideo ? '🎬 Video' : '🎵 Audio'} • ${song.repo}</div>
+          </div>
+          <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${song.id.replace(/'/g, "\\'")}')">${isFav ? '❤️' : '🤍'}</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* ================= CORE PLAYBACK, PRELOADER & RESUME ================= */
+  function playSongById(id) {
+    const idx = allSongs.findIndex(s => s.id === id);
+    if (idx !== -1) playAtIndex(idx);
+  }
+
+  async function playAtIndex(idx, startTimeSec = 0) {
+    if (idx < 0 || idx >= allSongs.length) return;
+    currentIndex = idx;
+    shuffleHistory.add(idx);
+    const song = allSongs[idx];
+    const displayTitle = cleanSongDisplayName(song.fileName || song.name);
+    currentRawFallbackUrl = song.rawUrl || "";
+
+    applyDynamicSongColor(displayTitle + song.id);
+    document.getElementById("songTitle").textContent = displayTitle;
+    document.getElementById("songSub").textContent = `${song.isVideo ? 'Video' : 'Audio'} • ${song.repo}`;
+
+    let playUrl = song.url;
+    try {
+      const cache = await caches.open("vibe-offline-v1");
+      const cachedResp = await cache.match(song.url);
+      if (cachedResp) {
+        const blob = await cachedResp.blob();
+        playUrl = URL.createObjectURL(blob);
+      }
+    } catch (e) {}
+
+    setupMediaMode(song.isVideo, playUrl, displayTitle, startTimeSec);
+    renderSongList();
+    fetchAutoLyrics(displayTitle);
+    preloadNextSong(idx);
+  }
+
+  function preloadNextSong(idx) {
+    if (allSongs.length <= 1) return;
+    const nextIdx = (idx + 1) % allSongs.length;
+    const nextSongObj = allSongs[nextIdx];
+    if (nextSongObj && !nextSongObj.isVideo && nextSongObj.url) {
+      nextPreloader.src = nextSongObj.url;
+    }
+  }
+
+  function setupMediaMode(isVideo, url, title, startTimeSec = 0) {
+    audioEl.pause();
+    videoEl.pause();
+    isVideoMode = isVideo;
+    document.getElementById("videoSubText").textContent = "";
+    document.getElementById("audioSubText").textContent = "";
+
+    const disc = document.getElementById("discVisual");
+    const vBox = document.getElementById("videoBox");
+
+    if (isVideo) {
+      disc.style.display = "none";
+      vBox.style.display = "block";
+      activeMedia = videoEl;
+    } else {
+      vBox.style.display = "none";
+      disc.style.display = lyricsVisible ? "none" : "flex";
+      activeMedia = audioEl;
+    }
+
+    document.getElementById("bufferBadge").classList.add("show");
+    activeMedia.src = url;
+    activeMedia.playbackRate = playbackSpeed;
+    ensureAudioBoost(activeMedia);
+
+    activeMedia.onloadedmetadata = () => {
+      if (startTimeSec > 0 && startTimeSec < activeMedia.duration - 2) {
+        activeMedia.currentTime = startTimeSec;
+      }
+      updateTimeUI();
+    };
+
+    const playPromise = activeMedia.play();
+    if (playPromise !== undefined) {
+      playPromise.then(() => {
+        setPlayIcons(true);
+      }).catch((err) => {
+        if (err && err.name !== "AbortError") {
+          setPlayIcons(false);
+        }
+      });
+    }
+  }
+
+  /* Native Android Local HTTP Stream Hook (127.0.0.1) */
+  window.playExternalStream = function(streamUrl, fileName, mimeType) {
+    const isVid = (mimeType && mimeType.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi)$/i.test(fileName);
+    const cleanTitle = cleanSongDisplayName(fileName);
+    currentRawFallbackUrl = "";
+    applyDynamicSongColor(cleanTitle + Date.now());
+    document.getElementById("songTitle").textContent = cleanTitle;
+    document.getElementById("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
+    setupMediaMode(isVid, streamUrl, cleanTitle, 0);
+    if (!isVid) fetchAutoLyrics(cleanTitle);
+  };
+
+  function togglePlay() {
+    if (!activeMedia.src) {
+      if (allSongs.length > 0) playAtIndex(0);
+      return;
+    }
+    if (activeMedia.paused) {
+      ensureAudioBoost(activeMedia);
+      activeMedia.play().catch((err) => {
+        if (err && err.name !== "AbortError") setPlayIcons(false);
+      });
+      setPlayIcons(true);
+    } else {
+      activeMedia.pause();
+      setPlayIcons(false);
+    }
+  }
+
+  function setPlayIcons(playing) {
+    document.getElementById("playBtn").textContent = playing ? "⏸" : "▶";
+    document.getElementById("discVisual").classList.toggle("playing", playing);
+  }
+
+  /* Full-Cycle Smart Shuffle */
+  function nextSong() {
+    if (allSongs.length === 0) return;
+    let nextIdx;
+    if (isShuffle) {
+      if (shuffleHistory.size >= allSongs.length) shuffleHistory.clear();
+      const unplayed = allSongs.map((_, i) => i).filter(i => !shuffleHistory.has(i));
+      nextIdx = unplayed[Math.floor(Math.random() * unplayed.length)];
+    } else {
+      nextIdx = (currentIndex + 1) % allSongs.length;
+    }
+    playAtIndex(nextIdx);
+  }
+
+  function prevSong() {
+    if (allSongs.length === 0) return;
+    if (activeMedia.currentTime > 4) {
+      activeMedia.currentTime = 0;
+      return;
+    }
+    const prevIdx = (currentIndex - 1 + allSongs.length) % allSongs.length;
+    playAtIndex(prevIdx);
+  }
+
+  function toggleShuffle() {
+    isShuffle = !isShuffle;
+    shuffleHistory.clear();
+    if (currentIndex >= 0) shuffleHistory.add(currentIndex);
+    document.getElementById("shuffleBtn").classList.toggle("active", isShuffle);
+    showToast(isShuffle ? "Smart Shuffle ON" : "Shuffle OFF");
+  }
+
+  function toggleRepeat() {
+    isRepeat = !isRepeat;
+    document.getElementById("repeatBtn").classList.toggle("active", isRepeat);
+    showToast(isRepeat ? "Repeat One ON" : "Repeat OFF");
+  }
+
+  function seekMedia(pct) {
+    if (activeMedia.duration) {
+      activeMedia.currentTime = (pct / 100) * activeMedia.duration;
+    }
+  }
+
+  function formatTime(sec) {
+    if (!sec || isNaN(sec)) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function updateTimeUI() {
+    const cur = activeMedia.currentTime || 0;
+    const dur = activeMedia.duration || 0;
+    document.getElementById("curTime").textContent = formatTime(cur);
+    document.getElementById("durTime").textContent = formatTime(dur);
+    if (dur > 0) document.getElementById("seekBar").value = (cur / dur) * 100;
+
+    if (parsedLyrics.length > 0) {
+      let activeIdx = -1;
+      for (let i = 0; i < parsedLyrics.length; i++) {
+        if (cur >= parsedLyrics[i].time) activeIdx = i;
+        else break;
+      }
+      document.querySelectorAll(".lyric-line").forEach((el, idx) => {
+        const isAct = idx === activeIdx;
+        if (isAct && !el.classList.contains("active")) {
+          el.classList.add("active");
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else if (!isAct) {
+          el.classList.remove("active");
+        }
+      });
+    }
+
+    if (subtitleCues.length > 0) {
+      const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
+      const txt = cue ? cue.text : "";
+      document.getElementById("videoSubText").textContent = isVideoMode ? txt : "";
+      document.getElementById("audioSubText").textContent = !isVideoMode ? txt : "";
+    }
+
+    if (currentIndex >= 0 && Math.floor(cur) % 3 === 0 && cur > 2) {
+      localStorage.setItem("vibe_resume_state", JSON.stringify({
+        id: allSongs[currentIndex].id,
+        time: cur
+      }));
+    }
+  }
+
+  [audioEl, videoEl].forEach(el => {
+    el.addEventListener("waiting", () => document.getElementById("bufferBadge").classList.add("show"));
+    el.addEventListener("playing", () => document.getElementById("bufferBadge").classList.remove("show"));
+    el.addEventListener("canplay", () => document.getElementById("bufferBadge").classList.remove("show"));
+    el.addEventListener("error", () => switchToRawFallback());
+    el.addEventListener("timeupdate", updateTimeUI);
+    el.addEventListener("ended", () => {
+      if (isRepeat) {
+        el.currentTime = 0;
+        el.play();
+      } else {
+        nextSong();
+      }
+    });
+  });
+
+  /* ================= 3 & 13. AUTO SYNCED LYRICS & IMMERSIVE MODE ================= */
+  function toggleLyricsView() {
+    lyricsVisible = !lyricsVisible;
+    document.getElementById("lyricsToggleBtn").classList.toggle("on", lyricsVisible);
+    const lBox = document.getElementById("lyricsBox");
+    const disc = document.getElementById("discVisual");
+    if (lyricsVisible) {
+      lBox.style.display = "block";
+      disc.style.display = "none";
+    } else {
+      lBox.classList.remove("immersive");
+      lBox.style.display = "none";
+      if (!isVideoMode) disc.style.display = "flex";
+    }
+  }
+
+  function toggleImmersiveLyrics() {
+    const lBox = document.getElementById("lyricsBox");
+    if (!lyricsVisible) toggleLyricsView();
+    lBox.classList.toggle("immersive");
+  }
+
+  async function fetchAutoLyrics(rawTitle) {
+    const lBox = document.getElementById("lyricsBox");
+    parsedLyrics = [];
+    const cleanQuery = cleanSongDisplayName(rawTitle)
+      .replace(/320kbps|128kbps|mp3|song|full video|lyrical|official/gi, "")
+      .trim();
+
+    lBox.innerHTML = `<div style="color:var(--muted);padding-top:40px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
+
+    const cacheKey = "vibe_lyr_" + cleanQuery.toLowerCase();
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      renderLyricsContent(JSON.parse(cached));
+      return;
+    }
+
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanQuery)}`);
+      const results = await res.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const best = results.find(r => r.syncedLyrics) || results[0];
+        localStorage.setItem(cacheKey, JSON.stringify(best));
+        renderLyricsContent(best);
+      } else {
+        lBox.innerHTML = `
+          <div style="padding-top:35px;color:var(--muted);font-size:13px;">
+            Lyrics not found for "${cleanQuery}"<br/>
+            <button class="tool-chip on" style="margin-top:10px;" onclick="manualSearchLyrics()">🔍 Search Manually</button>
+          </div>`;
+      }
+    } catch (e) {
+      lBox.innerHTML = `<div style="padding-top:40px;color:var(--muted);">Offline — unable to fetch lyrics</div>`;
+    }
+  }
+
+  function renderLyricsContent(data) {
+    const lBox = document.getElementById("lyricsBox");
+    if (data.syncedLyrics) {
+      parsedLyrics = data.syncedLyrics.split("\n").map(line => {
+        const m = line.match(/\[(\d+):(\d+\.\d+)\](.*)/);
+        if (!m) return null;
+        return { time: parseInt(m[1]) * 60 + parseFloat(m[2]), text: m[3].trim() };
+      }).filter(Boolean);
+
+      lBox.innerHTML = parsedLyrics.map(l =>
+        `<div class="lyric-line" onclick="activeMedia.currentTime=${l.time}">${l.text || "♪"}</div>`
+      ).join("") + `<div style="margin-top:14px;"><button class="tool-chip" onclick="manualSearchLyrics()">Wrong lyrics? Search</button></div>`;
+    } else if (data.plainLyrics) {
+      lBox.innerHTML = `<div style="white-space:pre-line;font-size:14px;line-height:1.65;color:var(--text);">${data.plainLyrics}</div>`;
+    }
+  }
+
+  function manualSearchLyrics() {
+    const q = prompt("Enter exact song or movie name:");
+    if (q && q.trim()) fetchAutoLyrics(q.trim());
+  }
+
+  /* ================= 5. SLEEP TIMER ================= */
+  function setSleepTimer(minutes) {
+    clearInterval(sleepInterval);
+    closeModal("sleepModal");
+    if (minutes <= 0) {
+      sleepEndTime = 0;
+      document.getElementById("sleepCountdownLabel").textContent = "";
+      document.getElementById("sleepTopBtn").classList.remove("active");
+      showToast("Sleep Timer Off");
+      return;
+    }
+    sleepEndTime = Date.now() + minutes * 60 * 1000;
+    document.getElementById("sleepTopBtn").classList.add("active");
+    showToast(`Sleep Timer: ${minutes} min`);
+    sleepInterval = setInterval(() => {
+      const rem = sleepEndTime - Date.now();
+      if (rem <= 0) {
+        clearInterval(sleepInterval);
+        activeMedia.pause();
+        setPlayIcons(false);
+        document.getElementById("sleepCountdownLabel").textContent = "";
+        document.getElementById("sleepTopBtn").classList.remove("active");
+        showToast("😴 Sleep Timer stopped playback");
+      } else {
+        const m = Math.floor(rem / 60000);
+        const s = Math.floor((rem % 60000) / 1000);
+        document.getElementById("sleepCountdownLabel").textContent = `⏱️ ${m}:${s < 10 ? '0' : ''}${s}`;
+      }
+    }, 1000);
+  }
+
+  /* ================= 6. PLAYBACK SPEED & 200% AUDIO BOOST ================= */
+  function cyclePlaybackSpeed() {
+    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+    playbackSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.length];
+    activeMedia.playbackRate = playbackSpeed;
+    const btn = document.getElementById("speedBtn");
+    btn.textContent = `⚡ ${playbackSpeed}x`;
+    btn.classList.toggle("on", playbackSpeed !== 1.0);
+  }
+
+  function cycleAudioBoost() {
+    const levels = [1.0, 1.5, 2.0];
+    audioBoostLevel = levels[(levels.indexOf(audioBoostLevel) + 1) % levels.length];
+    ensureAudioBoost(activeMedia);
+    if (gainNode) gainNode.gain.value = audioBoostLevel;
+    const btn = document.getElementById("boostBtn");
+    btn.textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`;
+    btn.classList.toggle("on", audioBoostLevel > 1.0);
+    showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
+  }
+
+  /* ================= 10, 15, 17, 18. VIDEO GESTURES, LOCK, FIT/ZOOM, FULLSCREEN & SYSTEM PiP ================= */
+  let lastTapTime = 0;
+  document.getElementById("videoBox").addEventListener("click", (e) => {
+    if (e.target.closest(".video-overlay-bar")) return;
+    if (videoLocked) {
+      showGestureFlash("🔒 Screen Locked");
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTapTime < 300) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const tapX = e.clientX - rect.left;
+      if (tapX > rect.width / 2) {
+        videoEl.currentTime = Math.min(videoEl.duration || 0, videoEl.currentTime + 10);
+        showGestureFlash("⏩ +10s");
+      } else {
+        videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+        showGestureFlash("⏪ -10s");
+      }
+    }
+    lastTapTime = now;
+  });
+
+  function showGestureFlash(text) {
+    const f = document.getElementById("gestureFlash");
+    f.textContent = text;
+    f.classList.add("show");
+    clearTimeout(f._t);
+    f._t = setTimeout(() => f.classList.remove("show"), 650);
+  }
+
+  function toggleVideoLock() {
+    videoLocked = !videoLocked;
+    const btn = document.getElementById("vLockBtn");
+    btn.textContent = videoLocked ? "🔒 Unlock" : "🔓 Lock";
+    videoEl.controls = !videoLocked;
+    showToast(videoLocked ? "Touch Locked" : "Touch Unlocked");
+  }
+
+  function cycleVideoFit() {
+    if (videoLocked) return;
+    const modes = ["contain", "cover", "fill"];
+    const labels = { contain: "Fit", cover: "Zoom", fill: "Stretch" };
+    videoFitMode = modes[(modes.indexOf(videoFitMode) + 1) % modes.length];
+    videoEl.style.objectFit = videoFitMode;
+    document.getElementById("vFitBtn").textContent = labels[videoFitMode];
+  }
+
+  async function toggleVideoFullscreen() {
+    if (videoLocked) return;
+    const vBox = document.getElementById("videoBox");
+    const entering = !vBox.classList.contains("fullscreen-mode");
+    vBox.classList.toggle("fullscreen-mode", entering);
+    document.getElementById("vFullBtn").textContent = entering ? "✕ Exit" : "⛶ Full";
+    try {
+      if (entering) {
+        if (vBox.requestFullscreen) await vBox.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
+      } else {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      }
+    } catch (e) {}
+  }
+
+  /* 18. System PiP Window Handler (called by Android MainActivity) */
+  window.onNativePiPChanged = function(isInPip) {
+    document.body.classList.toggle("in-system-pip", !!isInPip);
+    if (isInPip && isVideoMode && videoEl.paused) {
+      videoEl.play().catch(() => {});
+    }
+  };
+
+  function triggerSystemPiP() {
+    if (window.AndroidVibe && typeof window.AndroidVibe.enterPiP === "function") {
+      window.AndroidVibe.enterPiP();
+    } else if (document.pictureInPictureEnabled && videoEl.readyState >= 1) {
+      videoEl.requestPictureInPicture().catch(() => {});
+    }
+  }
+
+  function checkMiniPipVisibility() {
+    const miniBox = document.getElementById("miniPipBox");
+    const vBox = document.getElementById("videoBox");
+    if (!isVideoMode || videoEl.paused || vBox.classList.contains("fullscreen-mode") || document.body.classList.contains("in-system-pip")) {
+      miniBox.style.display = "none";
+      return;
+    }
+    const scrolledDown = window.scrollY > 260 || !document.getElementById("view-home").classList.contains("active");
+    miniBox.style.display = scrolledDown ? "block" : "none";
+    if (scrolledDown && !document.getElementById("miniPipSlot").contains(videoEl)) {
+      document.getElementById("miniPipSlot").appendChild(videoEl);
+    } else if (!scrolledDown && !vBox.contains(videoEl)) {
+      vBox.prepend(videoEl);
+    }
+  }
+  window.addEventListener("scroll", checkMiniPipVisibility);
+  function closeMiniPip() {
+    videoEl.pause();
+    setPlayIcons(false);
+    document.getElementById("miniPipBox").style.display = "none";
+  }
+
+  /* ================= 16. EXTERNAL SUBTITLES (.SRT / .VTT FOR AUDIO & VIDEO) ================= */
+  function handleSubtitleUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      subtitleCues = parseSrtOrVtt(reader.result);
+      showToast(`Loaded ${subtitleCues.length} subtitle lines`);
+    };
+    reader.readAsText(file);
+  }
+
+  function parseSrtOrVtt(raw) {
+    const blocks = raw.replace(/\r/g, "").split("\n\n");
+    const cues = [];
+    for (const b of blocks) {
+      const lines = b.split("\n").filter(Boolean);
+      const timeLine = lines.find(l => l.includes("-->"));
+      if (!timeLine) continue;
+      const [startStr, endStr] = timeLine.split("-->").map(s => s.trim());
+      const start = timestampToSec(startStr);
+      const end = timestampToSec(endStr);
+      const text = lines.slice(lines.indexOf(timeLine) + 1).join(" ").replace(/<[^>]+>/g, "");
+      if (!isNaN(start) && !isNaN(end)) cues.push({ start, end, text });
+    }
+    return cues;
+  }
+
+  function timestampToSec(ts) {
+    const clean = ts.replace(",", ".");
+    const parts = clean.split(":").map(Number);
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return 0;
+  }
+
+  /* ================= 14. BATCH MULTI-FILE GITHUB UPLOAD (CLEAN FILENAME ONLY — NO NUMBERS) ================= */
+  function populateUploadRepoSelect() {
+    const sel = document.getElementById("uploadRepoSelect");
+    sel.innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
+  }
+
+  async function startBatchGitHubUpload() {
+    const files = document.getElementById("batchAudioInput").files;
+    const repo = document.getElementById("uploadRepoSelect").value;
+    const status = document.getElementById("uploadStatusText");
+    if (!ghToken) {
+      showToast("Set GitHub Token in ⋮ Settings first!");
+      openModal("settingsModal");
+      return;
+    }
+    if (!files || files.length === 0) {
+      showToast("Select at least 1 file");
+      return;
+    }
+
+    const btn = document.getElementById("batchUploadBtn");
+    btn.disabled = true;
+    let successCount = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      // Clean filename without adding any numeric prefix!
+      const ext = file.name.includes(".") ? file.name.substring(file.name.lastIndexOf(".")) : ".mp3";
+      const cleanTitle = cleanSongDisplayName(file.name) || `Song_${i + 1}`;
+      const cleanFileName = `${cleanTitle}${ext}`;
+
+      status.textContent = `Uploading (${i + 1}/${files.length}): ${cleanFileName}...`;
+      try {
+        const base64 = await fileToBase64(file);
+        const safePath = encodeURIComponent(cleanFileName);
+        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/${safePath}`, {
+          method: "PUT",
+          headers: {
+            Authorization: `token ${ghToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: `Add ${cleanFileName} via VIBE`,
+            content: base64
+          })
+        });
+        if (res.ok) successCount++;
+      } catch (e) {}
+    }
+
+    btn.disabled = false;
+    status.textContent = `✅ Uploaded ${successCount} of ${files.length} files to ${repo}!`;
+    showToast(`Uploaded ${successCount} files`);
+    await syncAllRepositories();
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadLocalFiles(event) {
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) return;
+    files.forEach((f, i) => {
+      const objUrl = URL.createObjectURL(f);
+      const isVid = f.type.startsWith("video/") || /\.(mp4|mkv|webm)$/i.test(f.name);
+      allSongs.unshift({
+        id: `local_${Date.now()}_${i}`,
+        name: cleanSongDisplayName(f.name),
+        fileName: f.name,
+        repo: "Local Phone",
+        url: objUrl,
+        addedAt: Date.now() + i,
+        isVideo: isVid
+      });
+    });
+    renderRepoChips();
+    renderSongList();
+    playAtIndex(0);
+    switchTab("home");
+  }
+
+  /* ================= 12. PLAYLISTS & AUTO-DOWNLOAD OFFLINE ================= */
+  function toggleFavorite(songId) {
+    playlists.Favorites = playlists.Favorites || [];
+    const idx = playlists.Favorites.indexOf(songId);
+    if (idx === -1) {
+      playlists.Favorites.push(songId);
+      showToast("Added to ❤️ Favorites");
+    } else {
+      playlists.Favorites.splice(idx, 1);
+      showToast("Removed from Favorites");
+    }
+    localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+    renderRepoChips();
+    renderSongList();
+  }
+
+  function createNewPlaylist() {
+    const name = prompt("New Playlist Name:");
+    if (!name || !name.trim()) return;
+    playlists[name.trim()] = [];
+    localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+    renderPlaylists();
+  }
+
+  function renderPlaylists() {
+    const box = document.getElementById("playlistContainer");
+    box.innerHTML = Object.keys(playlists).map(name => {
+      const count = (playlists[name] || []).length;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
+          <div onclick="setPlaylistFilter('${name}');switchTab('home')" style="cursor:pointer;">
+            <div style="font-weight:700;font-size:14px;">🎵 ${name}</div>
+            <div style="font-size:11px;color:var(--muted);">${count} songs</div>
+          </div>
+          <button class="tool-chip on" onclick="downloadPlaylistOffline('${name}')">⬇️ Offline All</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function downloadPlaylistOffline(plName) {
+    const ids = new Set(playlists[plName] || []);
+    const targets = allSongs.filter(s => ids.has(s.id));
+    if (targets.length === 0) {
+      showToast("Playlist is empty");
+      return;
+    }
+    showToast(`Caching ${targets.length} songs offline...`);
+    const cache = await caches.open("vibe-offline-v1");
+    let done = 0;
+    for (const s of targets) {
+      try {
+        await cache.add(s.url);
+        done++;
+      } catch (e) {}
+    }
+    showToast(`✅ ${done}/${targets.length} songs saved offline!`);
+  }
+
+  /* ================= 8. SMART DUPLICATE DETECTOR & PERMANENT NUMBER STRIPPER ================= */
+  function scanDuplicates() {
+    const seen = new Map();
+    const dupes = [];
+    for (const s of allSongs) {
+      const key = cleanSongDisplayName(s.fileName || s.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (seen.has(key)) {
+        dupes.push({ original: seen.get(key), duplicate: s });
+      } else {
+        seen.set(key, s);
+      }
+    }
+    const box = document.getElementById("duplicateResults");
+    if (dupes.length === 0) {
+      box.innerHTML = `<div style="color:var(--accent);font-size:13px;">✅ No duplicate songs found!</div>`;
+      return;
+    }
+    box.innerHTML = dupes.map(d => `
+      <div style="background:var(--bg);padding:9px;border-radius:10px;border:1px solid var(--border);margin-top:6px;font-size:12px;">
+        <b>${cleanSongDisplayName(d.duplicate.fileName || d.duplicate.name)}</b><br/>
+        <span style="color:var(--muted);">Found in <b>${d.original.repo}</b> & <b>${d.duplicate.repo}</b></span>
+      </div>
+    `).join("");
+  }
+
+  async function autoRenameMessySongs() {
+    if (!ghToken) {
+      showToast("Set GitHub Token in ⋮ Settings first!");
+      openModal("settingsModal");
+      return;
+    }
+    const messy = allSongs.filter(s => s.fileName && (/^\d{8,16}[\s_-]*/.test(s.fileName) || /\[.*?\]|320kbps|128kbps|pagalworld|naasongs/i.test(s.fileName)));
+    if (messy.length === 0) {
+      showToast("✅ All GitHub filenames are already clean!");
+      return;
+    }
+    showToast(`Cleaning ${messy.length} filenames on GitHub...`);
+    let renamed = 0;
+    for (const s of messy) {
+      const ext = s.fileName.substring(s.fileName.lastIndexOf("."));
+      const cleanBase = cleanSongDisplayName(s.fileName)
+        .replace(/pagalworld|naasongs/gi, "")
+        .replace(/\s+/g, " ").trim();
+      const newFileName = cleanBase + ext;
+      if (!cleanBase || newFileName === s.fileName) continue;
+      try {
+        const fileRes = await fetch(s.rawUrl);
+        const blob = await fileRes.blob();
+        const b64 = await fileToBase64(blob);
+        const putRes = await fetch(`https://api.github.com/repos/${ghUser}/${s.repo}/contents/${encodeURIComponent(newFileName)}`, {
+          method: "PUT",
+          headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ message: `Clean filename ${newFileName}`, content: b64 })
+        });
+        if (putRes.ok) {
+          await fetch(`https://api.github.com/repos/${ghUser}/${s.repo}/contents/${encodeURIComponent(s.fileName)}`, {
+            method: "DELETE",
+            headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ message: `Remove numbered file ${s.fileName}`, sha: s.sha })
+          });
+          renamed++;
+        }
+      } catch (e) {}
+    }
+    showToast(`✨ Cleaned ${renamed} song names!`);
+    await syncAllRepositories();
+  }
+
+  /* ================= SETTINGS & REPO CREATION ================= */
+  function saveGitHubConfig() {
+    ghToken = document.getElementById("ghTokenInput").value.trim();
+    ghUser = document.getElementById("ghUserInput").value.trim() || DEFAULT_USER;
+    ghRepos = document.getElementById("ghReposInput").value.split(",").map(s => s.trim()).filter(Boolean);
+    localStorage.setItem("vibe_gh_token", ghToken);
+    localStorage.setItem("vibe_gh_user", ghUser);
+    localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+    closeModal("settingsModal");
+    showToast("Syncing repositories...");
+    syncAllRepositories();
+  }
+
+  async function createGitHubRepo() {
+    const name = document.getElementById("newRepoNameInput").value.trim();
+    if (!ghToken || !name) {
+      showToast("Enter Token & Repo Name");
+      return;
+    }
+    const res = await fetch("https://api.github.com/user/repos", {
+      method: "POST",
+      headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name, auto_init: true, private: false })
+    });
+    if (res.ok) {
+      ghRepos.push(name);
+      localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+      showToast(`Created repo: ${name}`);
+      syncAllRepositories();
+    } else {
+      showToast("Failed to create repo");
+    }
+  }
+
+  /* ================= BOOT & RESTORE LAST PLAYED POSITION ================= */
+  (async function init() {
+    renderRepoChips();
+    renderSongList();
+    await syncAllRepositories();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
+      if (saved && saved.id) {
+        const idx = allSongs.findIndex(s => s.id === saved.id);
+        if (idx !== -1) {
+          currentIndex = idx;
+          const song = allSongs[idx];
+          const displayTitle = cleanSongDisplayName(song.fileName || song.name);
+          applyDynamicSongColor(displayTitle + song.id);
+          document.getElementById("songTitle").textContent = displayTitle;
+          document.getElementById("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${song.repo}`;
+          activeMedia = song.isVideo ? videoEl : audioEl;
+          activeMedia.src = song.url;
+          activeMedia.onloadedmetadata = () => {
+            if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time;
+            updateTimeUI();
+          };
+          renderSongList();
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>
