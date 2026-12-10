@@ -369,27 +369,15 @@
     }
     .toast.show { opacity: 1; }
 
-    /* App Lock Screen Overlay */
-    #appLockOverlay {
-      display: none; position: fixed; inset: 0; z-index: 99990;
-      background: var(--bg); flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px; text-align: center;
+    .token-lock-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-top: 10px;
     }
-    #appLockOverlay.locked { display: flex; }
   </style>
 </head>
 <body>
 
-  <!-- App PIN Lock Screen -->
-  <div id="appLockOverlay">
-    <div style="font-size:44px;margin-bottom:10px;">🔒</div>
-    <h2 style="color:var(--accent);margin-bottom:6px;">VIBE Locked</h2>
-    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Enter your PIN to unlock VIBE & GitHub Cloud</p>
-    <input type="password" id="unlockPinInput" inputmode="numeric" class="input-field" style="max-width:240px;text-align:center;font-size:20px;letter-spacing:6px;" placeholder="••••" />
-    <button class="btn-primary" style="max-width:240px;margin-top:12px;" onclick="verifyAppUnlock()">Unlock</button>
-  </div>
-
-  <!-- Top Header with App Logo & Lock Button -->
+  <!-- Top Header with App Logo -->
   <header class="topbar">
     <div class="brand">
       <div class="brand-logo-wrap" onclick="document.getElementById('logoPickerInput').click()" title="Tap to change logo">
@@ -399,9 +387,8 @@
     </div>
     <div class="top-actions">
       <span class="pill-badge" id="totalCountBadge">0 Songs</span>
-      <button class="icon-btn" id="lockTopBtn" onclick="handleTopLockClick()" title="Lock App">🔒</button>
       <button class="icon-btn" id="sleepTopBtn" onclick="openModal('sleepModal')" title="Sleep Timer">⏱️</button>
-      <button class="icon-btn" onclick="openModal('settingsModal')" title="Repo & Storage">⋮</button>
+      <button class="icon-btn" onclick="openModal('settingsModal')" title="Repo & Token Settings">⋮</button>
     </div>
   </header>
   <input type="file" id="logoPickerInput" accept="image/*" style="display:none" onchange="changeCustomLogo(event)" />
@@ -581,21 +568,30 @@
     </div>
   </div>
 
-  <!-- Settings, Lock PIN & Repo Manager Modal -->
+  <!-- Settings & Token-Only Lock Modal -->
   <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
     <div class="modal-sheet">
-      <h3 style="color:var(--accent);">⚙️ GitHub Cloud & App Lock</h3>
-      <input type="password" id="ghTokenInput" class="input-field" placeholder="GitHub Personal Access Token (ghp_...)" />
+      <h3 style="color:var(--accent);">⚙️ GitHub Cloud & Token Lock</h3>
+
+      <!-- Unlocked Token Section (Visible when unlocked) -->
+      <div id="tokenUnlockedSection" class="token-lock-box">
+        <div style="font-size:12px;color:var(--accent);font-weight:700;">🔓 GitHub Token (Unlocked)</div>
+        <input type="text" id="ghTokenInput" class="input-field" placeholder="Paste GitHub Token (ghp_...)" />
+        <input type="password" id="tokenPinSetInput" inputmode="numeric" class="input-field" placeholder="Enter PIN to lock & hide token" />
+        <button class="btn-secondary" style="border-color:var(--accent);color:var(--accent);" onclick="lockAndHideToken()">🔒 Lock & Hide Token</button>
+      </div>
+
+      <!-- Locked Token Section (Visible when token is locked & hidden) -->
+      <div id="tokenLockedSection" class="token-lock-box" style="display:none;">
+        <div style="font-size:13px;color:var(--accent);font-weight:800;">🔒 GitHub Token is Locked & Hidden</div>
+        <p style="font-size:11px;color:var(--muted);margin-top:3px;">Token is saved & working in background. Enter PIN below to view or edit it.</p>
+        <input type="password" id="tokenPinUnlockInput" inputmode="numeric" class="input-field" placeholder="Enter PIN to reveal token" />
+        <button class="btn-primary" onclick="unlockAndRevealToken()">🔓 Unlock & Show Token</button>
+      </div>
+
       <input type="text" id="ghUserInput" class="input-field" placeholder="GitHub Username (e.g. Bala11krishna)" />
       <input type="text" id="ghReposInput" class="input-field" placeholder="Repos comma-separated (e.g. My-songs, Telugu)" />
       <button class="btn-primary" onclick="saveGitHubConfig()">💾 Save & Sync Repositories</button>
-
-      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
-        <h4 style="font-size:13px;color:var(--accent);">🔒 App & Token Privacy Lock</h4>
-        <input type="password" id="setPinInput" inputmode="numeric" class="input-field" placeholder="Set 4-digit PIN (leave blank to disable)" />
-        <button class="btn-secondary" onclick="saveAppPin()">🔐 Save PIN & Lock Now</button>
-        <button class="btn-secondary" style="color:var(--danger);" onclick="removeAppPin()">🔓 Remove PIN Lock</button>
-      </div>
 
       <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
         <h4 style="font-size:13px;color:var(--muted);">Create New Music Repository</h4>
@@ -629,7 +625,7 @@
   let ghToken = localStorage.getItem("vibe_gh_token") || "";
   let ghUser = localStorage.getItem("vibe_gh_user") || DEFAULT_USER;
   let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS));
-  let appPin = localStorage.getItem("vibe_app_pin") || "";
+  let tokenLockPin = localStorage.getItem("vibe_token_pin") || "";
 
   let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
   let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
@@ -658,59 +654,61 @@
   const nextPreloader = document.getElementById("nextPreloader");
   var activeMedia = audioEl;
 
-  /* ================= APP LOCK / UNLOCK ================= */
-  function initAppLock() {
-    if (appPin) {
-      document.getElementById("appLockOverlay").classList.add("locked");
-      document.getElementById("lockTopBtn").classList.add("active");
-    }
-  }
-  function handleTopLockClick() {
-    if (appPin) {
-      document.getElementById("appLockOverlay").classList.add("locked");
-      document.getElementById("unlockPinInput").value = "";
+  /* ================= TOKEN-ONLY PIN LOCK & HIDE ================= */
+  function refreshTokenLockUI(forceLockedState) {
+    const isLocked = forceLockedState !== undefined ? forceLockedState : (!!tokenLockPin && !!ghToken);
+    const unlockedDiv = document.getElementById("tokenUnlockedSection");
+    const lockedDiv = document.getElementById("tokenLockedSection");
+
+    if (isLocked) {
+      unlockedDiv.style.display = "none";
+      lockedDiv.style.display = "block";
+      document.getElementById("ghTokenInput").value = ""; // Hide token from DOM while locked
+      document.getElementById("tokenPinUnlockInput").value = "";
     } else {
-      openModal("settingsModal");
-      showToast("Set a 4-digit PIN below to lock VIBE");
+      lockedDiv.style.display = "none";
+      unlockedDiv.style.display = "block";
+      document.getElementById("ghTokenInput").value = ghToken;
+      document.getElementById("tokenPinSetInput").value = tokenLockPin;
     }
   }
-  function saveAppPin() {
-    const val = document.getElementById("setPinInput").value.trim();
-    if (!val || val.length < 4) {
-      showToast("Enter at least 4 digits for PIN");
+
+  function lockAndHideToken() {
+    const pastedToken = document.getElementById("ghTokenInput").value.trim();
+    const pin = document.getElementById("tokenPinSetInput").value.trim();
+    if (!pastedToken) {
+      showToast("Paste GitHub Token first!");
       return;
     }
-    appPin = val;
-    localStorage.setItem("vibe_app_pin", appPin);
-    document.getElementById("lockTopBtn").classList.add("active");
-    closeModal("settingsModal");
-    document.getElementById("appLockOverlay").classList.add("locked");
+    if (!pin || pin.length < 4) {
+      showToast("Enter a PIN (min 4 digits)");
+      return;
+    }
+    ghToken = pastedToken;
+    tokenLockPin = pin;
+    localStorage.setItem("vibe_gh_token", ghToken);
+    localStorage.setItem("vibe_token_pin", tokenLockPin);
+    refreshTokenLockUI(true);
+    showToast("🔒 Token Locked & Hidden!");
   }
-  function removeAppPin() {
-    appPin = "";
-    localStorage.removeItem("vibe_app_pin");
-    document.getElementById("lockTopBtn").classList.remove("active");
-    showToast("PIN Lock Removed");
-  }
-  function verifyAppUnlock() {
-    const entered = document.getElementById("unlockPinInput").value.trim();
-    if (entered === appPin) {
-      document.getElementById("appLockOverlay").classList.remove("locked");
-      document.getElementById("unlockPinInput").value = "";
-      showToast("Unlocked 🔓");
+
+  function unlockAndRevealToken() {
+    const enteredPin = document.getElementById("tokenPinUnlockInput").value.trim();
+    if (enteredPin === tokenLockPin) {
+      refreshTokenLockUI(false);
+      showToast("🔓 Token Unlocked!");
     } else {
-      showToast("Wrong PIN ❌");
+      showToast("❌ Wrong PIN");
     }
   }
-  initAppLock();
 
   /* ================= CLEAN SONG TITLE HELPER (STRIPS 1796139352119 NUMBERS) ================= */
   function cleanSongDisplayName(rawFileName) {
     return rawFileName
-      .replace(/\.[^/.]+$/, "")                     // remove extension
-      .replace(/^\d{8,16}[\s_-]*/g, "")             // strip leading epoch timestamps like 1796139352119
-      .replace(/\[.*?\]|\(.*?kbps.*?\)/gi, "")      // strip bracket tags & bitrate
-      .replace(/[_-]+/g, " ")                       // underscores/dashes to spaces
+      .replace(/\.[^/.]+$/, "")
+      .replace(/^\d{8,16}[\s_-]*/g, "")
+      .replace(/\[.*?\]|\(.*?kbps.*?\)/gi, "")
+      .replace(/[_-]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -808,14 +806,19 @@
   }
   function openModal(id) {
     if (id === "settingsModal") {
-      document.getElementById("ghTokenInput").value = ghToken;
       document.getElementById("ghUserInput").value = ghUser;
       document.getElementById("ghReposInput").value = ghRepos.join(", ");
-      document.getElementById("setPinInput").value = appPin;
+      refreshTokenLockUI();
     }
     document.getElementById(id).classList.add("open");
   }
-  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+    // Auto-relock token when settings modal closes if PIN is set
+    if (id === "settingsModal" && tokenLockPin && ghToken) {
+      refreshTokenLockUI(true);
+    }
+  }
 
   /* ================= FAST JSDELIVR CDN + GITHUB RAW FALLBACK ================= */
   function toFastCdnUrl(user, repo, fileName, fileSize, rawUrl) {
@@ -860,7 +863,6 @@
             const rawUrl = f.download_url;
             const cdnUrl = toFastCdnUrl(ghUser, repo, f.name, f.size, rawUrl);
             const cleanName = cleanSongDisplayName(f.name);
-            // Extract numeric timestamp if present so "Newest Added" sort is exact
             const tsMatch = f.name.match(/^(\d{10,16})/);
             const addedTimestamp = tsMatch ? parseInt(tsMatch[1], 10) : indexOrder;
 
@@ -1420,7 +1422,6 @@
     } catch (e) {}
   }
 
-  /* 18. System PiP Window Handler (called by Android MainActivity) */
   window.onNativePiPChanged = function(isInPip) {
     document.body.classList.toggle("in-system-pip", !!isInPip);
     if (isInPip && isVideoMode && videoEl.paused) {
@@ -1520,7 +1521,6 @@
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      // Clean filename without adding any numeric prefix!
       const ext = file.name.includes(".") ? file.name.substring(file.name.lastIndexOf(".")) : ".mp3";
       const cleanTitle = cleanSongDisplayName(file.name) || `Song_${i + 1}`;
       const cleanFileName = `${cleanTitle}${ext}`;
@@ -1710,10 +1710,14 @@
 
   /* ================= SETTINGS & REPO CREATION ================= */
   function saveGitHubConfig() {
-    ghToken = document.getElementById("ghTokenInput").value.trim();
+    // Only overwrite ghToken if the unlocked input box is currently visible
+    const unlockedDiv = document.getElementById("tokenUnlockedSection");
+    if (unlockedDiv.style.display !== "none") {
+      ghToken = document.getElementById("ghTokenInput").value.trim();
+      localStorage.setItem("vibe_gh_token", ghToken);
+    }
     ghUser = document.getElementById("ghUserInput").value.trim() || DEFAULT_USER;
     ghRepos = document.getElementById("ghReposInput").value.split(",").map(s => s.trim()).filter(Boolean);
-    localStorage.setItem("vibe_gh_token", ghToken);
     localStorage.setItem("vibe_gh_user", ghUser);
     localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
     closeModal("settingsModal");
