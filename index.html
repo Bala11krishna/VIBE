@@ -1,2274 +1,1507 @@
 <!DOCTYPE html>
-<html lang="te">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>VIBE Music</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#06090E">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-:root {
- --bg-deep: #06090E;
- --glass-surface: rgba(19, 26, 36, 0.72);
- --glass-elevated: rgba(26, 35, 48, 0.85);
- --glass-border: rgba(255, 255, 255, 0.09);
- --emerald: #10B981;
- --emerald-bright: #34D399;
- --cyan: #06B6D4;
- --text-main: #F8FAFC;
- --text-sub: #94A3B8;
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VIBE — Ultimate Media Studio</title>
+  <style>
+    :root {
+      --bg: #06090E;
+      --surface: #0D131D;
+      --surface-2: #141D2B;
+      --border: rgba(255,255,255,0.08);
+      --text: #F2F5F9;
+      --muted: #8E9BAE;
+      --accent: #00E676;
+      --accent-soft: rgba(0, 230, 118, 0.14);
+      --accent-glow: rgba(0, 230, 118, 0.35);
+      --danger: #FF5252;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 86px;
+      transition: background 0.6s ease;
+      overflow-x: hidden;
+    }
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(6, 9, 14, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: 1px; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: radial-gradient(circle, var(--accent) 30%, transparent 70%);
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+      transition: all 0.6s ease;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-badge {
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent); padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 700;
+      transition: all 0.5s ease;
+    }
+    .icon-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); width: 36px; height: 36px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; cursor: pointer;
+    }
+    .icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
-* {
- box-sizing: border-box;
- -webkit-tap-highlight-color: transparent;
- font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
+    /* Search & Filter Bar */
+    .search-wrap { padding: 10px 16px 4px; }
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px;
+    }
+    .search-box input {
+      background: transparent; border: none; outline: none;
+      color: var(--text); width: 100%; font-size: 14px;
+    }
+    .chips-row {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px;
+      scrollbar-width: none;
+    }
+    .chips-row::-webkit-scrollbar { display: none; }
+    .chip {
+      white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .chip.active {
+      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+    }
 
-body {
- background: var(--bg-deep);
- color: var(--text-main);
- margin: 0;
- padding: 0 0 96px 0;
- min-height: 100vh;
- overflow-x: hidden;
- position: relative;
-}
+    /* Player Card */
+    .player-card {
+      margin: 8px 16px 14px;
+      background: linear-gradient(160deg, var(--surface) 0%, #090D14 100%);
+      border: 1px solid var(--border);
+      border-radius: 22px; padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 24px var(--accent-soft);
+      transition: box-shadow 0.6s ease, border-color 0.6s ease;
+      position: relative;
+    }
+    .stage {
+      position: relative; width: 100%; min-height: 190px;
+      border-radius: 16px; overflow: hidden;
+      background: #04070B; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .disc {
+      width: 126px; height: 126px; border-radius: 50%;
+      background: conic-gradient(from 0deg, #101722, var(--accent-soft), #101722, var(--accent-soft), #101722);
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 28px var(--accent-glow);
+      display: flex; align-items: center; justify-content: center;
+      animation: spin 14s linear infinite;
+      animation-play-state: paused;
+      transition: border-color 0.6s ease, box-shadow 0.6s ease;
+    }
+    .disc.playing { animation-play-state: running; }
+    .disc-inner {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--bg); border: 2px solid var(--accent);
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
 
-/* Ambient Floating Glow Orbs */
-.ambient-bg {
- position: fixed;
- inset: 0;
- z-index: -1;
- overflow: hidden;
- pointer-events: none;
-}
-.orb {
- position: absolute;
- border-radius: 50%;
- filter: blur(85px);
- opacity: 0.35;
- animation: floatOrb 14s infinite alternate ease-in-out;
-}
-.orb-1 {
- width: 260px;
- height: 260px;
- background: radial-gradient(circle, #10B981, transparent 70%);
- top: -60px;
- left: -60px;
-}
-.orb-2 {
- width: 280px;
- height: 280px;
- background: radial-gradient(circle, #06B6D4, transparent 70%);
- bottom: 8%;
- right: -70px;
- animation-delay: -5s;
-}
-.orb-3 {
- width: 200px;
- height: 200px;
- background: radial-gradient(circle, #3B82F6, transparent 70%);
- top: 42%;
- left: 15%;
- opacity: 0.22;
- animation-duration: 18s;
-}
-@keyframes floatOrb {
- 0% { transform: translate(0, 0) scale(1); }
- 100% { transform: translate(28px, 36px) scale(1.15); }
-}
+    /* Video Stage & Gestures */
+    #videoBox {
+      display: none; position: relative; width: 100%; background: #000;
+      border-radius: 14px; overflow: hidden;
+    }
+    #videoBox.fullscreen-mode {
+      position: fixed; inset: 0; z-index: 9999; border-radius: 0;
+      width: 100vw; height: 100vh; display: flex !important;
+      align-items: center; justify-content: center; background: #000;
+    }
+    #videoPlayer {
+      width: 100%; max-height: 250px; object-fit: contain; display: block;
+      transition: transform 0.2s ease;
+    }
+    #videoBox.fullscreen-mode #videoPlayer {
+      width: 100%; height: 100%; max-height: 100vh;
+    }
+    .video-overlay-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      pointer-events: auto;
+    }
+    .v-pill {
+      background: rgba(0,0,0,0.68); color: #fff; border: 1px solid rgba(255,255,255,0.22);
+      padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .gesture-flash {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.75); color: var(--accent);
+      padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 15px;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 25;
+    }
+    .gesture-flash.show { opacity: 1; }
 
-/* Top Glass Header */
-.top-bar {
- position: sticky;
- top: 0;
- z-index: 50;
- background: rgba(6, 9, 14, 0.78);
- backdrop-filter: blur(18px);
- -webkit-backdrop-filter: blur(18px);
- padding: 12px 16px 12px 16px;
- border-bottom: 1px solid var(--glass-border);
-}
-.brand-row {
- display: flex;
- justify-content: space-between;
- align-items: center;
- margin-bottom: 10px;
-}
-.brand-left {
- display: flex;
- align-items: center;
- gap: 10px;
-}
-.brand-right {
- display: flex;
- align-items: center;
- gap: 8px;
-}
-.app-logo-box {
- width: 38px;
- height: 38px;
- border-radius: 50%;
- background: linear-gradient(135deg, #064E3B, #0F172A);
- border: 1.5px solid var(--emerald-bright);
- overflow: hidden;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: pointer;
- box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
- transition: transform 0.25s ease;
-}
-.app-logo-box:active { transform: scale(0.92); }
-.app-logo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.brand-title {
- background: linear-gradient(135deg, #34D399 0%, #22D3EE 100%);
- -webkit-background-clip: text;
- -webkit-text-fill-color: transparent;
- font-size: 22px;
- font-weight: 800;
- letter-spacing: 1.2px;
-}
-.song-badge {
- font-size: 11.5px;
- color: var(--emerald-bright);
- background: rgba(16, 185, 129, 0.12);
- border: 1px solid rgba(52, 211, 153, 0.3);
- padding: 5px 12px;
- border-radius: 20px;
- font-weight: 700;
-}
-.top-dots-btn {
- background: var(--glass-elevated);
- border: 1px solid var(--glass-border);
- color: var(--text-main);
- font-size: 18px;
- font-weight: bold;
- width: 36px;
- height: 36px;
- border-radius: 50%;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: pointer;
- transition: all 0.2s ease;
-}
-.top-dots-btn:active { transform: scale(0.9); background: rgba(16, 185, 129, 0.2); }
+    /* Custom Subtitle Overlay (works for BOTH Audio & Video) */
+    .sub-overlay {
+      position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 18;
+      text-align: center; pointer-events: none;
+    }
+    .sub-text {
+      display: inline-block; background: rgba(0,0,0,0.75); color: #FFF;
+      padding: 4px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4;
+      max-width: 95%;
+    }
+    .sub-text:empty { display: none; }
 
-/* Search Input */
-.top-search-wrap {
- display: flex;
- align-items: center;
- background: rgba(15, 22, 32, 0.85);
- border: 1px solid var(--glass-border);
- border-radius: 16px;
- padding: 0 14px;
- transition: border-color 0.25s ease, box-shadow 0.25s ease;
-}
-.top-search-wrap:focus-within {
- border-color: var(--emerald);
- box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
-}
-.top-search-icon { color: var(--text-sub); font-size: 14px; margin-right: 8px; }
-.top-search-input {
- flex: 1;
- background: transparent;
- border: none;
- padding: 10px 0;
- color: var(--text-main);
- font-size: 13.5px;
- outline: none;
-}
-.clear-search {
- background: rgba(255,255,255,0.1);
- border: none;
- color: var(--text-main);
- font-size: 11px;
- font-weight: 700;
- display: none;
- width: 22px;
- height: 22px;
- border-radius: 50%;
- cursor: pointer;
-}
+    /* Mini Floating Video (in-app scroll/tab PiP) */
+    .mini-pip {
+      position: fixed; bottom: 82px; right: 12px; width: 176px; z-index: 80;
+      background: #000; border: 2px solid var(--accent); border-radius: 12px;
+      overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.8);
+      display: none;
+    }
+    .mini-pip-controls {
+      display: flex; justify-content: space-between; background: rgba(13,19,29,0.95);
+      padding: 4px 8px; font-size: 12px;
+    }
 
-/* Page Transitions & Glass Cards */
-.page { display: none; padding: 14px 15px; animation: pageFade 0.28s ease-out; }
-.page.active-page { display: block; }
-@keyframes pageFade {
- from { opacity: 0; transform: translateY(8px); }
- to { opacity: 1; transform: translateY(0); }
-}
+    /* Auto Lyrics Box & Fullscreen Immersive Lyrics */
+    #lyricsBox {
+      display: none; width: 100%; height: 210px; overflow-y: auto;
+      padding: 12px; text-align: center; scroll-behavior: smooth;
+    }
+    #lyricsBox.immersive {
+      position: fixed; inset: 0; z-index: 9990; height: 100vh; width: 100vw;
+      background: radial-gradient(circle at top, var(--accent-soft), #05080D 75%);
+      padding: 64px 20px 110px;
+    }
+    .immersive-header {
+      display: none; position: fixed; top: 14px; left: 16px; right: 16px; z-index: 9995;
+      justify-content: space-between; align-items: center;
+    }
+    #lyricsBox.immersive ~ .immersive-header { display: flex; }
+    .lyric-line {
+      padding: 6px 8px; font-size: 14px; color: var(--muted);
+      transition: all 0.25s ease; cursor: pointer; border-radius: 8px;
+    }
+    .lyric-line.active {
+      color: var(--accent); font-size: 17px; font-weight: 800;
+      transform: scale(1.03); text-shadow: 0 0 12px var(--accent-glow);
+    }
 
-.box {
- background: var(--glass-surface);
- backdrop-filter: blur(18px);
- -webkit-backdrop-filter: blur(18px);
- border-radius: 24px;
- padding: 18px 16px;
- margin-bottom: 15px;
- border: 1px solid var(--glass-border);
- box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
-}
-.sec-title {
- font-weight: 700;
- margin-bottom: 13px;
- color: var(--emerald-bright);
- font-size: 14.5px;
- letter-spacing: 0.3px;
- display: flex;
- justify-content: space-between;
- align-items: center;
-}
+    /* Track Info & Controls */
+    .track-meta { text-align: center; margin-bottom: 10px; }
+    .track-title { font-size: 16px; font-weight: 800; line-height: 1.35; word-break: break-word; }
+    .track-sub { font-size: 12px; color: var(--accent); margin-top: 3px; font-weight: 600; }
 
-/* Rotating Vinyl Art Circle + Pulse Ring */
-.art-stage {
- position: relative;
- width: 146px;
- height: 146px;
- margin: 4px auto 14px auto;
- display: flex;
- align-items: center;
- justify-content: center;
-}
-.art-aura {
- position: absolute;
- inset: 0;
- border-radius: 50%;
- background: conic-gradient(from 0deg, #10B981, #06B6D4, #3B82F6, #10B981);
- filter: blur(14px);
- opacity: 0.4;
- transition: opacity 0.4s ease;
-}
-.is-playing .art-aura {
- opacity: 0.85;
- animation: spinAura 6s linear infinite;
-}
-@keyframes spinAura {
- 100% { transform: rotate(360deg); }
-}
+    .quick-tools {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px;
+    }
+    .tool-chip {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 5px 9px; border-radius: 10px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tool-chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
-.art-circle {
- width: 128px;
- height: 128px;
- border-radius: 50%;
- background: radial-gradient(circle, #10B981 0%, #064E3B 55%, #022C22 100%);
- display: flex;
- align-items: center;
- justify-content: center;
- overflow: hidden;
- border: 3px solid rgba(255, 255, 255, 0.18);
- box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
- position: relative;
- z-index: 2;
- animation: spinDisc 14s linear infinite;
- animation-play-state: paused;
-}
-.is-playing .art-circle {
- animation-play-state: running;
-}
-@keyframes spinDisc {
- 100% { transform: rotate(360deg); }
-}
-.art-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .seek-row { margin-bottom: 12px; }
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; height: 5px;
+      background: #1E293B; border-radius: 999px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 10px var(--accent); cursor: pointer;
+    }
+    .time-row {
+      display: flex; justify-content: space-between; font-size: 11px;
+      color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums;
+    }
 
-/* Animated Audio Wave Visualizer */
-.wave-bars {
- display: flex;
- align-items: flex-end;
- justify-content: center;
- gap: 4px;
- height: 18px;
- margin-bottom: 10px;
-}
-.wave-bar {
- width: 3.5px;
- height: 5px;
- border-radius: 4px;
- background: linear-gradient(to top, var(--emerald), var(--cyan));
- transition: height 0.2s ease;
-}
-.is-playing .wave-bar {
- animation: waveBounce 0.75s infinite ease-in-out alternate;
-}
-.is-playing .wave-bar:nth-child(1) { animation-delay: 0.1s; }
-.is-playing .wave-bar:nth-child(2) { animation-delay: 0.35s; }
-.is-playing .wave-bar:nth-child(3) { animation-delay: 0.55s; }
-.is-playing .wave-bar:nth-child(4) { animation-delay: 0.2s; }
-.is-playing .wave-bar:nth-child(5) { animation-delay: 0.45s; }
-.is-playing .wave-bar:nth-child(6) { animation-delay: 0.15s; }
-.is-playing .wave-bar:nth-child(7) { animation-delay: 0.4s; }
-@keyframes waveBounce {
- 0% { height: 4px; }
- 100% { height: 18px; }
-}
+    .main-controls {
+      display: flex; align-items: center; justify-content: space-around; margin-top: 6px;
+    }
+    .ctrl-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); width: 42px; height: 42px; border-radius: 50%;
+      font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .ctrl-btn.active { color: var(--accent); border-color: var(--accent); }
+    .play-btn {
+      width: 60px; height: 60px; border-radius: 50%; border: none;
+      background: var(--accent); color: #04100A; font-size: 22px; font-weight: 900;
+      box-shadow: 0 0 22px var(--accent-glow); cursor: pointer;
+      transition: background 0.5s ease, box-shadow 0.5s ease;
+    }
 
-/* Video Player Container */
-.video-wrap {
- display: none;
- width: 100%;
- background: #000;
- border-radius: 16px;
- overflow: hidden;
- margin-bottom: 14px;
- border: 1px solid rgba(52, 211, 153, 0.35);
- box-shadow: 0 10px 25px rgba(0,0,0,0.6);
-}
-.video-wrap video { width: 100%; max-height: 240px; display: block; background: #000; }
+    /* Section & Song List */
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 16px 8px; gap: 8px;
+    }
+    .section-title { font-size: 15px; font-weight: 800; color: var(--accent); }
+    .sort-select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 10px; font-size: 12px; outline: none;
+    }
+    .song-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+    .song-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 11px 13px; border-radius: 14px; cursor: pointer;
+    }
+    .song-item.playing { border-color: var(--accent); background: var(--accent-soft); }
+    .song-info { flex: 1; min-width: 0; }
+    .song-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .song-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-.title {
- font-size: 18px;
- font-weight: 800;
- text-align: center;
- margin-bottom: 4px;
- color: var(--text-main);
- word-break: break-word;
-}
-.sub {
- font-size: 12px;
- color: var(--cyan);
- font-weight: 600;
- text-align: center;
- margin-bottom: 16px;
-}
+    /* Views & Bottom Nav */
+    .view { display: none; }
+    .view.active { display: block; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      display: flex; justify-content: space-around;
+      background: rgba(10, 15, 24, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); padding: 8px 4px;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+      padding: 4px 10px; border-radius: 12px;
+    }
+    .nav-item.active { color: var(--accent); background: var(--accent-soft); }
 
-/* Custom Range Slider */
-input[type=range] {
- -webkit-appearance: none;
- width: 100%;
- height: 5px;
- border-radius: 6px;
- background: rgba(255, 255, 255, 0.14);
- outline: none;
- cursor: pointer;
-}
-input[type=range]::-webkit-slider-thumb {
- -webkit-appearance: none;
- width: 15px;
- height: 15px;
- border-radius: 50%;
- background: #fff;
- border: 3px solid var(--emerald);
- box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
-}
-.time-row {
- display: flex;
- justify-content: space-between;
- font-size: 11.5px;
- font-weight: 600;
- color: var(--text-sub);
- margin-top: 6px;
-}
+    /* Cards & Modals */
+    .card {
+      margin: 10px 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px;
+    }
+    .btn-primary {
+      width: 100%; padding: 12px; border-radius: 12px; border: none;
+      background: var(--accent); color: #05110A; font-weight: 800; font-size: 14px;
+      cursor: pointer; margin-top: 8px;
+    }
+    .btn-secondary {
+      width: 100%; padding: 10px; border-radius: 12px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 8px;
+    }
+    .input-field {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); font-size: 14px; margin-top: 8px; outline: none;
+    }
+    .meter-bar {
+      width: 100%; height: 8px; background: #1B2536; border-radius: 999px;
+      overflow: hidden; margin-top: 6px;
+    }
+    .meter-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s; }
 
-/* Player Controls */
-.ctrl-row {
- display: flex;
- justify-content: space-between;
- align-items: center;
- margin-top: 18px;
- padding: 0 6px;
-}
-.btn {
- background: var(--glass-elevated);
- color: var(--text-main);
- border: 1px solid var(--glass-border);
- width: 46px;
- height: 46px;
- border-radius: 50%;
- font-size: 16px;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: pointer;
- transition: transform 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-.btn:active { transform: scale(0.88); }
-.btn-play {
- background: linear-gradient(135deg, #10B981 0%, #06B6D4 100%);
- color: #031911;
- border: none;
- width: 64px;
- height: 64px;
- font-size: 22px;
- box-shadow: 0 8px 25px rgba(16, 185, 129, 0.45);
-}
-.active {
- background: linear-gradient(135deg, #10B981, #059669) !important;
- color: #041E14 !important;
- border-color: var(--emerald-bright) !important;
- box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
-}
-
-/* Buttons & Inputs */
-.full-btn {
- width: 100%;
- background: linear-gradient(135deg, #10B981 0%, #059669 100%);
- color: #031911;
- border: none;
- padding: 12px 14px;
- border-radius: 12px;
- font-weight: 800;
- font-size: 13.5px;
- margin-top: 6px;
- cursor: pointer;
- box-shadow: 0 4px 15px rgba(16, 185, 129, 0.28);
- transition: transform 0.18s ease;
-}
-.full-btn:active { transform: scale(0.97); }
-.sync-btn {
- width: 100%;
- background: rgba(16, 185, 129, 0.14);
- color: var(--emerald-bright);
- border: 1px solid rgba(52, 211, 153, 0.45);
- padding: 11px 14px;
- border-radius: 12px;
- font-weight: 700;
- font-size: 13.5px;
- margin-top: 8px;
- cursor: pointer;
-}
-.dark-btn {
- width: 100%;
- background: var(--glass-elevated);
- color: var(--text-main);
- border: 1px solid var(--glass-border);
- padding: 11px 14px;
- border-radius: 12px;
- font-weight: 600;
- font-size: 13.5px;
- margin-top: 6px;
- cursor: pointer;
-}
-input[type=text], input[type=password], select {
- width: 100%;
- padding: 11px 13px;
- background: rgba(10, 14, 20, 0.85);
- border: 1px solid var(--glass-border);
- border-radius: 11px;
- color: var(--text-main);
- margin-bottom: 8px;
- font-size: 13.5px;
- outline: none;
-}
-input[type=text]:focus, input[type=password]:focus, select:focus {
- border-color: var(--emerald);
-}
-.lbl { font-size: 11.5px; color: var(--text-sub); margin-bottom: 6px; display: block; font-weight: 600; }
-
-/* Repo Checklists & Playlist Chips */
-.repo-check-list {
- max-height: 155px;
- overflow-y: auto;
- background: rgba(10, 14, 20, 0.75);
- border-radius: 11px;
- padding: 8px;
- margin-bottom: 8px;
- border: 1px solid var(--glass-border);
-}
-.repo-chk-item {
- display: flex;
- align-items: center;
- gap: 8px;
- padding: 7px 4px;
- font-size: 13px;
- border-bottom: 1px solid rgba(255,255,255,0.06);
- color: var(--text-main);
-}
-.pl-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
-.chip {
- background: var(--glass-elevated);
- color: var(--text-sub);
- border: 1px solid var(--glass-border);
- padding: 8px 16px;
- border-radius: 20px;
- font-size: 12.5px;
- white-space: nowrap;
- font-weight: 700;
- cursor: pointer;
- transition: all 0.2s ease;
-}
-.pl-actions { display: flex; gap: 8px; margin-bottom: 12px; }
-.pl-play-btn {
- flex: 1;
- background: linear-gradient(135deg, #10B981, #059669);
- color: #031911;
- border: none;
- padding: 10px;
- border-radius: 11px;
- font-weight: 800;
- font-size: 13px;
-}
-.pl-del-btn {
- background: rgba(225, 29, 72, 0.16);
- color: #FB7185;
- border: 1px solid rgba(225, 29, 72, 0.45);
- padding: 10px 14px;
- border-radius: 11px;
- font-weight: 700;
- font-size: 13px;
-}
-
-/* Song Rows */
-.song-row {
- display: flex;
- justify-content: space-between;
- align-items: center;
- padding: 12px 10px;
- margin-bottom: 6px;
- background: rgba(255, 255, 255, 0.025);
- border: 1px solid rgba(255, 255, 255, 0.04);
- border-radius: 14px;
- gap: 8px;
- cursor: pointer;
- transition: transform 0.15s ease, background 0.2s ease;
-}
-.song-row:active { transform: scale(0.985); }
-.playing-song {
- background: linear-gradient(90deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 182, 212, 0.1) 100%) !important;
- border: 1px solid rgba(52, 211, 153, 0.45) !important;
- color: var(--emerald-bright);
- font-weight: 700;
- box-shadow: 0 4px 15px rgba(16, 185, 129, 0.12);
-}
-.song-name-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
-.dots-btn {
- background: rgba(255,255,255,0.05);
- border: none;
- color: var(--text-sub);
- font-size: 18px;
- font-weight: bold;
- width: 32px;
- height: 32px;
- border-radius: 50%;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: pointer;
-}
-.add-btn {
- background: rgba(16, 185, 129, 0.15);
- color: var(--emerald-bright);
- border: 1px solid rgba(52, 211, 153, 0.4);
- padding: 6px 12px;
- border-radius: 9px;
- font-size: 12px;
- font-weight: 700;
-}
-
-/* Bottom Sheets & Modals */
-.sheet-overlay {
- position: fixed;
- inset: 0;
- background: rgba(3, 6, 10, 0.8);
- backdrop-filter: blur(8px);
- -webkit-backdrop-filter: blur(8px);
- z-index: 200;
- display: none;
- align-items: flex-end;
-}
-.sheet-box {
- width: 100%;
- background: #111822;
- border-top-left-radius: 26px;
- border-top-right-radius: 26px;
- padding: 20px 16px 28px 16px;
- border-top: 1px solid rgba(52, 211, 153, 0.3);
- box-shadow: 0 -10px 40px rgba(0,0,0,0.7);
- max-height: 86vh;
- overflow-y: auto;
- animation: slideUpSheet 0.25s ease-out;
-}
-@keyframes slideUpSheet {
- from { transform: translateY(100%); }
- to { transform: translateY(0); }
-}
-.sheet-header {
- font-size: 15px;
- font-weight: 800;
- color: var(--emerald-bright);
- padding-bottom: 12px;
- margin-bottom: 12px;
- border-bottom: 1px solid var(--glass-border);
- overflow: hidden;
- text-overflow: ellipsis;
- white-space: nowrap;
-}
-.sheet-item {
- width: 100%;
- background: var(--glass-elevated);
- color: var(--text-main);
- border: 1px solid var(--glass-border);
- padding: 13px 14px;
- border-radius: 13px;
- font-size: 13.5px;
- font-weight: 600;
- text-align: left;
- margin-bottom: 8px;
- display: flex;
- align-items: center;
- justify-content: space-between;
- cursor: pointer;
-}
-.sheet-item.warn { background: rgba(245, 158, 11, 0.14); color: #FBBF24; border-color: rgba(245, 158, 11, 0.35); }
-.sheet-item.danger { background: rgba(225, 29, 72, 0.15); color: #FB7185; border-color: rgba(225, 29, 72, 0.38); }
-.acc-panel {
- background: rgba(10, 14, 20, 0.8);
- border: 1px solid var(--glass-border);
- border-radius: 13px;
- padding: 12px;
- margin-top: -2px;
- margin-bottom: 10px;
- display: none;
-}
-.pl-picker-box {
- background: rgba(10, 14, 20, 0.8);
- border: 1px solid var(--glass-border);
- border-radius: 12px;
- padding: 10px;
- margin-bottom: 8px;
- display: none;
-}
-
-/* Floating Glass Mini Player with Prev / Play / Next */
-.mini-bar {
- position: fixed;
- bottom: 72px;
- left: 12px;
- right: 12px;
- background: rgba(13, 34, 28, 0.92);
- backdrop-filter: blur(16px);
- -webkit-backdrop-filter: blur(16px);
- border: 1px solid rgba(52, 211, 153, 0.45);
- border-radius: 18px;
- padding: 8px 12px;
- display: none;
- align-items: center;
- justify-content: space-between;
- gap: 8px;
- z-index: 90;
- box-shadow: 0 8px 25px rgba(0, 0, 0, 0.55);
-}
-.mini-info {
- flex: 1;
- overflow: hidden;
- white-space: nowrap;
- text-overflow: ellipsis;
- font-size: 13px;
- font-weight: 700;
- color: var(--text-main);
- padding-right: 4px;
-}
-.mini-ctrls {
- display: flex;
- align-items: center;
- gap: 6px;
- flex-shrink: 0;
-}
-.mini-sub-btn {
- background: rgba(255, 255, 255, 0.08);
- color: var(--text-main);
- border: 1px solid var(--glass-border);
- border-radius: 50%;
- width: 32px;
- height: 32px;
- font-size: 13px;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: pointer;
-}
-.mini-sub-btn:active { transform: scale(0.9); }
-.mini-btn {
- background: linear-gradient(135deg, #10B981, #06B6D4);
- color: #031911;
- border: none;
- border-radius: 50%;
- width: 36px;
- height: 36px;
- font-size: 15px;
- font-weight: bold;
- display: flex;
- align-items: center;
- justify-content: center;
- box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
- cursor: pointer;
-}
-.mini-btn:active { transform: scale(0.9); }
-
-/* Bottom Navigation Bar */
-.bottom-nav {
- position: fixed;
- bottom: 0;
- left: 0;
- right: 0;
- height: 66px;
- background: rgba(9, 13, 20, 0.88);
- backdrop-filter: blur(18px);
- -webkit-backdrop-filter: blur(18px);
- border-top: 1px solid var(--glass-border);
- display: flex;
- justify-content: space-around;
- align-items: center;
- z-index: 100;
-}
-.nav-item {
- flex: 1;
- background: none;
- border: none;
- color: var(--text-sub);
- display: flex;
- flex-direction: column;
- align-items: center;
- justify-content: center;
- gap: 3px;
- padding: 4px 0;
- font-size: 11px;
- font-weight: 700;
- cursor: pointer;
- transition: color 0.2s ease;
-}
-.nav-pill {
- padding: 4px 15px;
- border-radius: 16px;
- font-size: 16px;
- transition: all 0.25s ease;
-}
-.nav-item.active-nav { color: var(--emerald-bright); }
-.nav-item.active-nav .nav-pill {
- background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.18));
- color: var(--emerald-bright);
- box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
-}
-</style>
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.75); align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto;
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0; padding: 18px;
+    }
+    .toast {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      background: #182232; color: #fff; border: 1px solid var(--accent);
+      padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
 </head>
 <body>
 
-<div class="ambient-bg">
- <div class="orb orb-1"></div>
- <div class="orb orb-2"></div>
- <div class="orb orb-3"></div>
-</div>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>VIBE</span>
+    </div>
+    <div class="top-actions">
+      <span class="pill-badge" id="totalCountBadge">0 Songs</span>
+      <button class="icon-btn" id="sleepTopBtn" onclick="openModal('sleepModal')" title="Sleep Timer">⏱️</button>
+      <button class="icon-btn" onclick="openModal('settingsModal')" title="Repo & Storage">⋮</button>
+    </div>
+  </header>
 
-<div class="top-bar">
- <div class="brand-row">
- <div class="brand-left">
- <div class="app-logo-box" id="logoTapBtn">
- <img id="topLogoImg" class="app-logo-img" src="logo.png" alt="V">
- <span id="logoFallback" style="display:none; color:#34D399; font-weight:bold; font-size:16px;">V</span>
- </div>
- <input type="file" id="logoUpload" accept="image/*" style="display:none;">
- <span class="brand-title">VIBE</span>
- </div>
- <div class="brand-right">
- <span class="song-badge" id="countText">0 Songs</span>
- <button class="top-dots-btn" id="topSettingsBtn">⋮</button>
- </div>
- </div>
- <div class="top-search-wrap">
- <span class="top-search-icon">🔍</span>
- <input type="text" id="globalSearch" class="top-search-input" placeholder="Search songs to play...">
- <button id="clearSearchBtn" class="clear-search">✕</button>
- </div>
-</div>
+  <!-- HOME VIEW -->
+  <main id="view-home" class="view active">
+    <div class="search-wrap">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="searchInput" placeholder="Search songs, repos, or artists..." oninput="renderSongList()" />
+      </div>
+    </div>
 
-<!-- 1. HOME PAGE -->
-<div id="page-home" class="page active-page">
- <div class="box" id="mainPlayerBox">
- <div class="art-stage" id="artStage">
- <div class="art-aura"></div>
- <div class="art-circle" id="artCircle">
- <img id="centerLogoImg" src="logo.png" alt="V">
- <span id="centerFallback" style="display:none; color:#fff; font-weight:bold; font-size:44px;">V</span>
- </div>
- </div>
+    <!-- Repo-Wise Quick Filter Chips -->
+    <div class="chips-row" id="repoFilterChips"></div>
 
- <!-- Animated Audio Wave Visualizer -->
- <div class="wave-bars" id="waveBars">
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- <div class="wave-bar"></div>
- </div>
+    <!-- Main Player Card -->
+    <section class="player-card" id="playerCard">
+      <div class="stage" id="mediaStage">
+        <!-- Spinning Disc (Audio) -->
+        <div class="disc" id="discVisual">
+          <div class="disc-inner"></div>
+        </div>
 
- <!-- Video Screen (Shows automatically when playing Video) -->
- <div class="video-wrap" id="videoWrap">
- <video id="videoPlayer" playsinline controls></video>
- </div>
+        <!-- Video Box with Gesture Controls, Lock, Fit/Zoom, Fullscreen & System PiP -->
+        <div id="videoBox">
+          <video id="videoPlayer" playsinline webkit-playsinline></video>
+          <div class="gesture-flash" id="gestureFlash">+10s</div>
+          <div class="video-overlay-bar" id="videoOverlayBar">
+            <div style="display:flex;gap:5px;">
+              <button class="v-pill" id="vLockBtn" onclick="toggleVideoLock()">🔓 Lock</button>
+              <button class="v-pill" id="vFitBtn" onclick="cycleVideoFit()">Fit</button>
+              <button class="v-pill" onclick="triggerSystemPiP()" title="Floating Window">⧉ PiP</button>
+            </div>
+            <button class="v-pill" id="vFullBtn" onclick="toggleVideoFullscreen()">⛶ Full</button>
+          </div>
+          <div class="sub-overlay"><span class="sub-text" id="videoSubText"></span></div>
+        </div>
 
- <div class="title" id="songTitle">No Song Selected</div>
- <div class="sub" id="songSub">Go to Library or Search to play songs</div>
- <input type="range" id="seekBar" value="0" min="0" max="100">
- <div class="time-row"><span id="curTime">0:00</span><span id="totTime">0:00</span></div>
- <div class="ctrl-row">
- <button class="btn" id="shufBtn">🔀</button>
- <button class="btn" id="prevBtn">⏮️</button>
- <button class="btn btn-play" id="playBtn">▶️</button>
- <button class="btn" id="nextBtn">⏭️</button>
- <button class="btn" id="repBtn">🔁</button>
- </div>
- </div>
- <div class="box">
- <div class="sec-title"><span>Up Next (<span id="homePlName">All Songs</span>)</span></div>
- <div id="homeSongList"></div>
- </div>
-</div>
+        <!-- Auto Synced Lyrics View -->
+        <div id="lyricsBox">
+          <div style="color:var(--muted);font-size:13px;">Play a song to auto-load synced lyrics 🎤</div>
+        </div>
+        <div class="immersive-header">
+          <span style="font-weight:800;color:var(--accent);">🎤 Immersive Lyrics</span>
+          <div style="display:flex;gap:8px;">
+            <button class="v-pill" onclick="manualSearchLyrics()">🔍 Fix Lyrics</button>
+            <button class="v-pill" onclick="toggleImmersiveLyrics()">✕ Exit</button>
+          </div>
+        </div>
 
-<!-- 2. SEARCH PAGE -->
-<div id="page-search" class="page"><div class="box"><div class="sec-title"><span>Search Results</span></div><div id="searchResultsList"></div></div></div>
+        <!-- Audio Subtitle Overlay (when .srt/.vtt loaded for audio) -->
+        <div class="sub-overlay" id="audioSubWrap"><span class="sub-text" id="audioSubText"></span></div>
+      </div>
 
-<!-- 3. ADD SONG PAGE -->
-<div id="page-add" class="page">
- <div class="box">
- <div class="sec-title"><span>🎬 Quick Play Audio / Video (No Save)</span></div>
- <span class="lbl">Play any mobile Audio or Video directly without saving to storage:</span>
- <input type="file" id="quickMediaInput" accept="audio/*,video/*" style="color:#E2E8F0; width:100%;">
- </div>
+      <!-- Track Meta -->
+      <div class="track-meta">
+        <div class="track-title" id="songTitle">No Song Selected</div>
+        <div class="track-sub" id="songSub">VIBE Cloud & Local Player</div>
+      </div>
 
- <div class="box">
- <div class="sec-title"><span>1. Save Local MP3 to Offline Library</span></div>
- <input type="file" id="fileInput" accept="audio/*" multiple style="color:#E2E8F0; width:100%;">
- <div id="saveMsg" style="font-size:12px; color:#34D399; margin-top:6px;"></div>
- </div>
+      <!-- Quick Media Tools Row -->
+      <div class="quick-tools">
+        <button class="tool-chip" id="lyricsToggleBtn" onclick="toggleLyricsView()">🎤 Lyrics</button>
+        <button class="tool-chip" id="immersiveBtn" onclick="toggleImmersiveLyrics()">🌌 Full Lyrics</button>
+        <button class="tool-chip" id="speedBtn" onclick="cyclePlaybackSpeed()">⚡ 1.0x</button>
+        <button class="tool-chip" id="boostBtn" onclick="cycleAudioBoost()">🔊 100%</button>
+        <button class="tool-chip" onclick="document.getElementById('srtFileInput').click()">💬 .SRT Sub</button>
+        <input type="file" id="srtFileInput" accept=".srt,.vtt" style="display:none" onchange="handleSubtitleUpload(event)" />
+      </div>
 
- <div class="box">
- <div class="sec-title"><span>2. Upload MP3 to GitHub Cloud</span></div>
- <span class="lbl">Select Music Repository:</span>
- <select id="uploadRepoSelect"></select>
- <input type="file" id="ghFile" accept="audio/*" style="color:#E2E8F0; width:100%; margin-bottom:8px;">
- <button class="full-btn" id="ghUploadBtn">Upload MP3 to Selected Repo</button>
- <div id="uploadMsg" style="font-size:12px; color:#34D399; margin-top:6px;"></div>
- </div>
+      <!-- Progress Seekbar -->
+      <div class="seek-row">
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" oninput="seekMedia(this.value)" />
+        <div class="time-row">
+          <span id="curTime">0:00</span>
+          <span id="sleepCountdownLabel" style="color:var(--accent);font-weight:700;"></span>
+          <span id="durTime">0:00</span>
+        </div>
+      </div>
 
- <div class="box">
- <div class="sec-title"><span>3. Paste Cloud / Direct MP3 Link</span></div>
- <input type="text" id="cName" placeholder="Song Name">
- <input type="text" id="cUrl" placeholder="Paste GitHub or MP3 Link">
- <button class="dark-btn" id="saveCloudBtn">Add Cloud Link</button>
- </div>
-</div>
+      <!-- Primary Transport Controls -->
+      <div class="main-controls">
+        <button class="ctrl-btn" id="shuffleBtn" onclick="toggleShuffle()" title="Shuffle">🔀</button>
+        <button class="ctrl-btn" id="prevBtn" onclick="prevSong()" title="Previous">⏮️</button>
+        <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+        <button class="ctrl-btn" id="nextBtn" onclick="nextSong()" title="Next">⏭️</button>
+        <button class="ctrl-btn" id="repeatBtn" onclick="toggleRepeat()" title="Repeat">🔁</button>
+      </div>
+    </section>
 
-<!-- 4. CREATE PLAYLIST PAGE -->
-<div id="page-create" class="page">
- <div class="box"><div class="sec-title"><span>Create New Playlist</span></div><input type="text" id="plName" placeholder="New Playlist Name..."><button class="full-btn" id="makePlBtn">Create Playlist</button></div>
- <div class="box"><div class="sec-title"><span>Your Created Playlists</span></div><div id="createdPlList"></div></div>
-</div>
+    <!-- Up Next & Sort Filter -->
+    <div class="section-head">
+      <div class="section-title" id="listHeaderTitle">Up Next (All Songs)</div>
+      <select class="sort-select" id="sortSelect" onchange="renderSongList()">
+        <option value="newest">🕒 Newest Added</option>
+        <option value="oldest">🕰️ Oldest First</option>
+        <option value="az">🔤 Name (A – Z)</option>
+        <option value="za">🔠 Name (Z – A)</option>
+      </select>
+    </div>
 
-<!-- 5. LIBRARY PAGE -->
-<div id="page-library" class="page"><div class="box"><div class="sec-title"><span>Your Library &amp; Playlists</span></div><div class="pl-row" id="plTabs"></div><div id="plControls"></div><div id="songList"></div></div></div>
+    <div class="song-list" id="songList"></div>
+  </main>
 
-<!-- Top 3-Dots Clean Option Menu -->
-<div id="settingsOverlay" class="sheet-overlay">
- <div class="sheet-box">
- <div class="sheet-header">⚙️ VIBE Cloud &amp; Security Options</div>
+  <!-- ADD SONG / BATCH GITHUB UPLOAD VIEW -->
+  <main id="view-add" class="view">
+    <div class="card">
+      <h3 style="color:var(--accent);">☁️ Batch Upload to GitHub Repo</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select 1 or multiple MP3/Audio files at once to upload directly to your GitHub music repository.</p>
+      <select class="input-field" id="uploadRepoSelect"></select>
+      <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple class="input-field" />
+      <button class="btn-primary" id="batchUploadBtn" onclick="startBatchGitHubUpload()">⬆️ Upload Selected Files</button>
+      <div id="uploadStatusText" style="font-size:12px;color:var(--accent);margin-top:8px;"></div>
+    </div>
 
- <button class="sheet-item" data-acc="acc-token"><span>🔐 GitHub Token &amp; 4-Digit PIN</span><span>▾</span></button>
- <div id="acc-token" class="acc-panel">
- <div id="pinLockedView">
- <span class="lbl">Enter 4-Digit PIN to View/Edit Token:</span>
- <div style="display:flex; gap:6px;">
- <input type="password" id="pinInput" maxlength="4" placeholder="4-Digit PIN" style="margin-bottom:0;">
- <button class="full-btn" id="unlockPinBtn" style="width:auto; margin-top:0; padding:0 16px;">Unlock</button>
- </div>
- <div id="pinHint" style="font-size:11px; color:#94A3B8; margin-top:5px;"></div>
- </div>
- <div id="pinUnlockedView" style="display:none;">
- <span class="lbl">GitHub Personal Access Token:</span>
- <input type="password" id="ghToken" placeholder="Paste Token (ghp_...)">
- <span class="lbl">Set or Change 4-Digit PIN:</span>
- <div style="display:flex; gap:6px;">
- <input type="password" id="newPinInput" maxlength="4" placeholder="New 4-Digit PIN" style="margin-bottom:0;">
- <button class="full-btn" id="savePinTokenBtn" style="width:auto; margin-top:0; padding:0 14px;">Save &amp; Lock</button>
- </div>
- </div>
- </div>
+    <div class="card">
+      <h3 style="color:var(--accent);">📱 Play Local Phone Files (Instant)</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select local audio or video files from phone memory without uploading.</p>
+      <input type="file" id="localMediaInput" accept="audio/*,video/*" multiple class="input-field" onchange="loadLocalFiles(event)" />
+    </div>
+  </main>
 
- <button class="sheet-item" data-acc="acc-newrepo"><span>📁 Create New Music Repository</span><span>▾</span></button>
- <div id="acc-newrepo" class="acc-panel">
- <span class="lbl">New Repo Name (Auto-adds '-songs' if needed):</span>
- <div style="display:flex; gap:6px;">
- <input type="text" id="newRepoName" placeholder="e.g. Telugu-songs" style="margin-bottom:0;">
- <button class="full-btn" id="createRepoBtn" style="width:auto; margin-top:0; padding:0 14px;">+ Create</button>
- </div>
- <div id="repoCreateMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
- </div>
+  <!-- LIBRARY & PLAYLISTS VIEW -->
+  <main id="view-library" class="view">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">📚 Playlists & Offline Cache</h3>
+        <button class="tool-chip on" onclick="createNewPlaylist()">+ New</button>
+      </div>
+      <div id="playlistContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
 
- <button class="sheet-item" data-acc="acc-sync"><span>🔄 Sync Songs from Music Repos</span><span>▾</span></button>
- <div id="acc-sync" class="acc-panel">
- <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
- <span class="lbl" style="margin:0;">Music Repositories (songs / music):</span>
- <button id="refreshReposBtn" style="background:#1E293B; color:#34D399; border:1px solid #10B981; border-radius:6px; padding:3px 8px; font-size:11px;">Refresh List</button>
- </div>
- <div class="repo-check-list" id="syncRepoList"></div>
- <button class="sync-btn" id="ghSyncBtn" style="margin-top:0;">Sync Selected Repositories</button>
- <div id="ghMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
- </div>
+    <!-- Repository Storage & Song Count Dashboard -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">💾 Repository Storage & Counts</h3>
+        <button class="tool-chip" onclick="refreshRepoStats(true)">🔄 Refresh</button>
+      </div>
+      <div id="repoStatsContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
 
- <button class="sheet-item" data-acc="acc-plbackup"><span>☁️ Playlist Cloud Backup &amp; Restore</span><span>▾</span></button>
- <div id="acc-plbackup" class="acc-panel">
- <span class="lbl">Keep playlists safe even after App Uninstall / Clear Data:</span>
- <button class="sync-btn" id="backupPlCloudBtn" style="margin-top:2px;">☁️ Backup Playlists to GitHub</button>
- <button class="dark-btn" id="restorePlCloudBtn">📥 Restore Playlists from GitHub</button>
- <div id="plCloudMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
- </div>
+    <!-- Smart Duplicate Detector -->
+    <div class="card">
+      <h3 style="color:var(--accent);">🧹 Smart Duplicate Detector</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Scan across all repositories for duplicate song names.</p>
+      <button class="btn-secondary" onclick="scanDuplicates()">🔍 Scan Duplicate Songs</button>
+      <div id="duplicateResults" style="margin-top:10px;"></div>
+    </div>
+  </main>
 
- <button class="sheet-item" data-acc="acc-restore"><span>♻️ Restore Hidden Songs (<span id="hiddenCountText">0</span>)</span><span>▾</span></button>
- <div id="acc-restore" class="acc-panel">
- <span class="lbl">Mark songs to restore back to All Songs:</span>
- <div class="repo-check-list" id="hiddenSongsCheckList"></div>
- <button class="full-btn" id="restoreSelectedBtn" style="margin-top:0;">Restore Selected Songs</button>
- </div>
+  <!-- In-App Floating Mini Video (when scrolling down while video plays) -->
+  <div class="mini-pip" id="miniPipBox">
+    <div id="miniPipSlot"></div>
+    <div class="mini-pip-controls">
+      <span onclick="togglePlay()" style="cursor:pointer;">⏯️</span>
+      <span onclick="window.scrollTo({top:0,behavior:'smooth'})" style="cursor:pointer;color:var(--accent);">⬆️ Expand</span>
+      <span onclick="closeMiniPip()" style="cursor:pointer;color:var(--danger);">✕</span>
+    </div>
+  </div>
 
- <button class="dark-btn" id="closeSettingsBtn" style="margin-top:6px;">Close</button>
- </div>
-</div>
+  <!-- Sleep Timer Modal -->
+  <div class="modal-backdrop" id="sleepModal" onclick="if(event.target===this)closeModal('sleepModal')">
+    <div class="modal-sheet">
+      <h3 style="color:var(--accent);margin-bottom:10px;">⏱️ Sleep Timer</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn-secondary" onclick="setSleepTimer(15)">15 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(30)">30 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(45)">45 Minutes</button>
+        <button class="btn-secondary" onclick="setSleepTimer(60)">60 Minutes</button>
+      </div>
+      <button class="btn-secondary" style="color:var(--danger);" onclick="setSleepTimer(0)">Turn Off Timer</button>
+    </div>
+  </div>
 
-<!-- Song 3-Dots Bottom Sheet -->
-<div id="songMenuOverlay" class="sheet-overlay">
- <div class="sheet-box" id="songMenuBox">
- <div class="sheet-header" id="menuSongTitle">Song Options</div>
- <button class="sheet-item" id="menuPlayPauseBtn"><span>▶️ Play Song</span></button>
+  <!-- Settings & Repo Manager Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
+    <div class="modal-sheet">
+      <h3 style="color:var(--accent);">⚙️ GitHub Cloud & App Tools</h3>
+      <input type="password" id="ghTokenInput" class="input-field" placeholder="GitHub Personal Access Token (ghp_...)" />
+      <input type="text" id="ghUserInput" class="input-field" placeholder="GitHub Username (e.g. Bala11krishna)" />
+      <input type="text" id="ghReposInput" class="input-field" placeholder="Repos comma-separated (e.g. My-songs, Telugu)" />
+      <button class="btn-primary" onclick="saveGitHubConfig()">💾 Save & Sync Repositories</button>
 
- <!-- Rename Song Option -->
- <button class="sheet-item" id="menuRenameBtn"><span>✏️ Rename Song (Updates GitHub too)</span></button>
- <div id="renameBox" class="pl-picker-box">
- <span class="lbl">Enter New Song Name:</span>
- <div style="display:flex; gap:6px;">
- <input type="text" id="renameInput" placeholder="New song name..." style="margin-bottom:0;">
- <button class="full-btn" id="confirmRenameBtn" style="width:auto; margin-top:0; padding:0 16px;">Save</button>
- </div>
- <div id="renameStatusMsg" style="font-size:11px; color:#34D399; margin-top:5px;"></div>
- </div>
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--muted);">Create New Music Repository</h4>
+        <input type="text" id="newRepoNameInput" class="input-field" placeholder="New repo name (e.g. Telugu-Hits-2)" />
+        <button class="btn-secondary" onclick="createGitHubRepo()">➕ Create Repository on GitHub</button>
+      </div>
+    </div>
+  </div>
 
- <button class="sheet-item" id="menuDownloadBtn"><span>⬇️ Download Offline</span></button>
- <button class="sheet-item" id="menuAddPlBtn"><span>➕ Add to Playlist</span></button>
- <div id="plPickerBox" class="pl-picker-box">
- <span class="lbl">Select Playlist from Dropdown:</span>
- <div style="display:flex; gap:6px;">
- <select id="plDropdownSelect" style="margin-bottom:0;"></select>
- <button class="full-btn" id="confirmAddPlBtn" style="width:auto; margin-top:0; padding:0 16px;">Add</button>
- </div>
- </div>
- <button class="sheet-item warn" id="menuDelVibeBtn"><span>🗑️ Delete from VIBE (Keep in Repo)</span></button>
- <button class="sheet-item danger" id="menuDelRepoBtn"><span>🔥 Delete from Repository (Permanent)</span></button>
- <button class="dark-btn" id="menuCloseBtn" style="margin-top:4px;">Cancel</button>
- </div>
-</div>
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>Home</span></div>
+    <div class="nav-item" id="nav-add" onclick="switchTab('add')"><span>➕</span><span>Add / Upload</span></div>
+    <div class="nav-item" id="nav-library" onclick="switchTab('library')"><span>📚</span><span>Library & Storage</span></div>
+  </nav>
 
-<!-- Mini Bar with Prev, Play/Pause, Next -->
-<div id="miniBar" class="mini-bar">
- <div class="mini-info" id="miniTitle">Not Playing</div>
- <div class="mini-ctrls">
- <button class="mini-sub-btn" id="miniPrevBtn">⏮️</button>
- <button class="mini-btn" id="miniPlayBtn">▶️</button>
- <button class="mini-sub-btn" id="miniNextBtn">⏭️</button>
- </div>
-</div>
+  <div class="toast" id="toast"></div>
+  <audio id="audioPlayer" crossorigin="anonymous" preload="metadata"></audio>
 
-<div class="bottom-nav">
- <button class="nav-item active-nav" id="nav-home" data-tab="home"><span class="nav-pill">🏠</span><span>Home</span></button>
- <button class="nav-item" id="nav-search" data-tab="search"><span class="nav-pill">🔍</span><span>Search</span></button>
- <button class="nav-item" id="nav-add" data-tab="add"><span class="nav-pill">➕</span><span>Add Song</span></button>
- <button class="nav-item" id="nav-create" data-tab="create"><span class="nav-pill">✨</span><span>Create</span></button>
- <button class="nav-item" id="nav-library" data-tab="library"><span class="nav-pill">📚</span><span>Library</span></button>
-</div>
-<audio id="player" preload="auto"></audio>
-<audio id="nextPreloader" preload="auto" style="display:none;"></audio>
 <script>
-var GH_USER = "Bala11krishna";
-var PL_BACKUP_FILE = "vibe_playlists.json";
-var audioPlayer = document.getElementById("player");
-var nextPreloader = document.getElementById("nextPreloader");
-var videoPlayer = document.getElementById("videoPlayer");
-var activeMedia = audioPlayer;
-var isVideoMode = false;
-var preloadTimer = null;
-
-var playBtn = document.getElementById("playBtn");
-var miniPlayBtn = document.getElementById("miniPlayBtn");
-var seekBar = document.getElementById("seekBar");
-
-var cloudSongs = [], playlists = { "All Songs": [], "Offline": [] }, localSongs = [], songs = [];
-var hiddenSongs = [];
-var userRepos = ["My-songs"];
-var activeTab = "home", activePl = "All Songs", playingPl = "All Songs", curSongId = null;
-var isShuffle = false, repeatMode = 0, db = null;
-var shuffleQueue = [];
-var shufflePlContext = "";
-var logoCandidates = ["logo.png", "logo.jpg", "logo.jpeg", "icon.png", "icon.jpg"], logoTryIdx = 0;
-var menuContext = null;
-
-function isMusicRepo(repoName) {
- if (!repoName) return false;
- var low = repoName.toLowerCase();
- return low.indexOf("song") !== -1 || low.indexOf("music") !== -1;
-}
-
-/* Convert GitHub raw URL to fast jsDelivr CDN URL */
-function toFastCdnUrl(rawUrl) {
- if (!rawUrl || typeof rawUrl !== "string") return rawUrl;
- var prefix = "https://raw.githubusercontent.com/" + GH_USER + "/";
- if (rawUrl.indexOf(prefix) === 0) {
- var rest = rawUrl.substring(prefix.length);
- var firstSlash = rest.indexOf("/");
- if (firstSlash !== -1) {
- var repo = rest.substring(0, firstSlash);
- var afterRepo = rest.substring(firstSlash + 1);
- var secondSlash = afterRepo.indexOf("/");
- if (secondSlash !== -1) {
- var branch = afterRepo.substring(0, secondSlash);
- var filePath = afterRepo.substring(secondSlash + 1);
- return "https://cdn.jsdelivr.net/gh/" + GH_USER + "/" + repo + "@" + branch + "/" + filePath;
- }
- }
- }
- return rawUrl;
-}
-
-/* Preload next song in background for instant playback */
-function scheduleNextSongPreload() {
- if (preloadTimer) clearTimeout(preloadTimer);
- preloadTimer = setTimeout(function() {
- var l = getSongsByPlaylist(playingPl);
- if (!l || l.length < 2) return;
- var nextSongObj = null;
- if (isShuffle && shuffleQueue.length > 0) {
- nextSongObj = l.find(function(s) { return s.id === shuffleQueue[0]; });
- } else {
- var i = l.findIndex(function(s) { return s.id === curSongId; });
- if (i !== -1 && i + 1 < l.length) nextSongObj = l[i + 1];
- else if (repeatMode === 1) nextSongObj = l[0];
- }
- if (nextSongObj && nextSongObj.url) {
- var targetUrl = toFastCdnUrl(nextSongObj.url);
- if (nextPreloader.src !== targetUrl) {
- nextPreloader.src = targetUrl;
- nextPreloader.load();
- }
- }
- }, 1500);
-}
-
-/* Full-Cycle Shuffle Queue Builder (Plays every song once before repeating) */
-function rebuildShuffleQueue(plName, currentId) {
- var list = getSongsByPlaylist(plName);
- var ids = list.map(function(s) { return s.id; });
- if (currentId) {
- ids = ids.filter(function(id) { return id !== currentId; });
- }
- for (var i = ids.length - 1; i > 0; i--) {
- var j = Math.floor(Math.random() * (i + 1));
- var temp = ids[i];
- ids[i] = ids[j];
- ids[j] = temp;
- }
- shuffleQueue = ids;
- shufflePlContext = plName;
-}
-
-function showLogoFallback() {
- ["topLogoImg", "centerLogoImg"].forEach(function(id) { document.getElementById(id).style.display = "none"; });
- ["logoFallback", "centerFallback"].forEach(function(id) { document.getElementById(id).style.display = "block"; });
-}
-function applyLogoSrc(srcUrl) {
- if (!srcUrl) return;
- ["logoFallback", "centerFallback"].forEach(function(id) { document.getElementById(id).style.display = "none"; });
- ["topLogoImg", "centerLogoImg"].forEach(function(id) { var el = document.getElementById(id); el.src = srcUrl; el.style.display = "block"; });
-}
-function setupLogo() {
- var savedLogo = null;
- try { savedLogo = localStorage.getItem("vibe_custom_logo"); } catch (e) {}
- if (savedLogo) { applyLogoSrc(savedLogo); return; }
- document.getElementById("topLogoImg").onerror = function() {
- logoTryIdx++;
- if (logoTryIdx < logoCandidates.length) applyLogoSrc(logoCandidates[logoTryIdx]);
- else showLogoFallback();
- };
- applyLogoSrc(logoCandidates[0]);
-}
-function handleLogoUpload(event) {
- var files = event.target.files; if (!files || !files.length) return;
- var reader = new FileReader();
- reader.onload = function(e) {
- try { localStorage.setItem("vibe_custom_logo", e.target.result); } catch (err) {}
- applyLogoSrc(e.target.result);
- };
- reader.readAsDataURL(files[0]);
-}
-
-/* Switch between Audio Player & Video Player seamlessly */
-function setMediaMode(videoFlag) {
- isVideoMode = videoFlag;
- if (videoFlag) {
- audioPlayer.pause();
- document.getElementById("artStage").style.display = "none";
- document.getElementById("waveBars").style.display = "none";
- document.getElementById("videoWrap").style.display = "block";
- activeMedia = videoPlayer;
- } else {
- videoPlayer.pause();
- document.getElementById("videoWrap").style.display = "none";
- document.getElementById("artStage").style.display = "flex";
- document.getElementById("waveBars").style.display = "flex";
- activeMedia = audioPlayer;
- }
-}
-
-/* Quick Play External/Local Audio or Video without Saving */
-function playTempMediaFile(file) {
- if (!file) return;
- var blobUrl = URL.createObjectURL(file);
- var isVid = (file.type && file.type.indexOf("video") === 0) || /\.(mp4|mkv|webm|3gp|mov|avi)$/i.test(file.name);
- var titleName = cleanFileName(file.name);
- curSongId = "temp_" + Date.now();
-
- setMediaMode(isVid);
- document.getElementById("songTitle").innerText = titleName;
- document.getElementById("miniTitle").innerText = titleName;
- document.getElementById("songSub").innerText = (isVid ? "Video" : "Audio") + " | Quick Play (Not Saved)";
- switchTab("home");
-
- activeMedia.src = blobUrl;
- activeMedia.play().then(function() {
- setPlayIcons(true);
- updateMediaSession({ name: titleName });
- }).catch(function() {
- setPlayIcons(false);
- });
-}
-
-/* Stream large external Audio/Video from Android ContentResolver without RAM limit */
-function playExternalStream(streamUrl, fileName, mimeType) {
- if (!streamUrl) return;
- var isVid = (mimeType && mimeType.indexOf("video") === 0) || /\.(mp4|mkv|webm|3gp|mov|avi)$/i.test(fileName || "");
- var titleName = cleanFileName(fileName || "External Media");
- curSongId = "ext_" + Date.now();
-
- setMediaMode(isVid);
- document.getElementById("songTitle").innerText = titleName;
- document.getElementById("miniTitle").innerText = titleName;
- document.getElementById("songSub").innerText = (isVid ? "Video" : "Audio") + " | Open With (Stream)";
- switchTab("home");
-
- activeMedia.src = streamUrl;
- activeMedia.play().then(function() {
- setPlayIcons(true);
- updateMediaSession({ name: titleName });
- }).catch(function() {
- setPlayIcons(false);
- });
-}
-
-function setupFileLaunchHandler() {
- if ("launchQueue" in window) {
- window.launchQueue.setConsumer(function(launchParams) {
- if (!launchParams || !launchParams.files || !launchParams.files.length) return;
- launchParams.files[0].getFile().then(function(file) {
- playTempMediaFile(file);
- });
- });
- }
-}
-
-/* Accordion Toggle inside Top 3-Dots Settings */
-function closeAllAccordions() {
- document.querySelectorAll(".acc-panel").forEach(function(p) { p.style.display = "none"; });
-}
-document.querySelectorAll("[data-acc]").forEach(function(btn) {
- btn.addEventListener("click", function() {
- var targetId = btn.getAttribute("data-acc");
- var panel = document.getElementById(targetId);
- var isOpen = (panel.style.display === "block");
- closeAllAccordions();
- if (!isOpen) {
- panel.style.display = "block";
- if (targetId === "acc-restore") renderHiddenSongsList();
- if (targetId === "acc-token") updatePinUI();
- }
- });
-});
-
-function updatePinUI() {
- var savedPin = localStorage.getItem("vibe_token_pin");
- var hint = document.getElementById("pinHint");
- if (!savedPin) {
- document.getElementById("pinLockedView").style.display = "none";
- document.getElementById("pinUnlockedView").style.display = "block";
- } else {
- document.getElementById("pinLockedView").style.display = "block";
- document.getElementById("pinUnlockedView").style.display = "none";
- hint.innerText = "Token is hidden & protected by your 4-digit PIN.";
- }
-}
-function unlockTokenPin() {
- var entered = document.getElementById("pinInput").value.trim();
- var savedPin = localStorage.getItem("vibe_token_pin");
- if (entered === savedPin) {
- document.getElementById("pinInput").value = "";
- document.getElementById("pinLockedView").style.display = "none";
- document.getElementById("pinUnlockedView").style.display = "block";
- } else alert("Wrong 4-digit PIN!");
-}
-function saveTokenAndPin() {
- var tok = document.getElementById("ghToken").value.trim();
- var newPin = document.getElementById("newPinInput").value.trim();
- var existingPin = localStorage.getItem("vibe_token_pin");
- if (tok) localStorage.setItem("vibe_gh_token", tok);
- if (newPin) {
- if (newPin.length !== 4 || isNaN(newPin)) { alert("PIN must be 4 digits!"); return; }
- localStorage.setItem("vibe_token_pin", newPin);
- } else if (!existingPin) {
- alert("Please set a 4-digit PIN to lock your token!"); return;
- }
- document.getElementById("newPinInput").value = "";
- updatePinUI();
- backupPlaylistsToGitHub(true);
- alert("Token saved & locked!");
-}
-
-function encodeUtf8Base64(str) { return btoa(unescape(encodeURIComponent(str))); }
-function getBackupRepoName() {
- if (userRepos.indexOf("My-songs") !== -1) return "My-songs";
- return userRepos[0] || "My-songs";
-}
-
-function backupPlaylistsToGitHub(silent) {
- var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
- var msgEl = document.getElementById("plCloudMsg");
- if (!token) {
- if (!silent) alert("First open 'GitHub Token & 4-Digit PIN' option above and unlock/save your Token!");
- return;
- }
- var exportData = {};
- Object.keys(playlists).forEach(function(plName) {
- if (plName === "All Songs" || plName === "Offline") return;
- var songUrls = [];
- (playlists[plName] || []).forEach(function(sid) {
- var found = songs.find(function(s) { return s.id === sid; });
- if (found && found.url && found.url.indexOf("http") === 0) songUrls.push(found.url);
- });
- exportData[plName] = songUrls;
- });
-
- var repoName = getBackupRepoName();
- var apiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + PL_BACKUP_FILE;
- if (!silent && msgEl) msgEl.innerText = "Backing up playlists to " + repoName + "...";
-
- fetch(apiUrl, { headers: { "Authorization": "token " + token } })
- .then(function(r) { return r.ok ? r.json() : null; })
- .then(function(existing) {
- var bodyObj = { message: "Update VIBE playlists backup", content: encodeUtf8Base64(JSON.stringify(exportData)) };
- if (existing && existing.sha) bodyObj.sha = existing.sha;
- return fetch(apiUrl, {
- method: "PUT",
- headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify(bodyObj)
- });
- })
- .then(function(r) { return r.json(); })
- .then(function(res) {
- if (res && res.content) {
- if (!silent && msgEl) msgEl.innerText = "Playlists backed up to GitHub (" + repoName + ")!";
- } else if (!silent && msgEl) {
- msgEl.innerText = "Backup failed: " + (res.message || "Error");
- }
- })
- .catch(function() { if (!silent && msgEl) msgEl.innerText = "Network error during backup."; });
-}
-
-function restorePlaylistsFromGitHub(silent) {
- var repoName = getBackupRepoName();
- var msgEl = document.getElementById("plCloudMsg");
- var rawUrl = "https://raw.githubusercontent.com/" + GH_USER + "/" + encodeURIComponent(repoName) + "/main/" + PL_BACKUP_FILE + "?t=" + Date.now();
- if (!silent && msgEl) msgEl.innerText = "Restoring playlists from GitHub...";
-
- fetch(rawUrl)
- .then(function(r) { if (!r.ok) throw new Error("No backup"); return r.json(); })
- .then(function(data) {
- if (!data || typeof data !== "object") return;
- var restoredCount = 0;
- Object.keys(data).forEach(function(plName) {
- if (!playlists[plName]) playlists[plName] = [];
- (data[plName] || []).forEach(function(u) {
- var matchedSong = songs.find(function(s) { return s.url === u; });
- if (matchedSong && playlists[plName].indexOf(matchedSong.id) === -1) playlists[plName].push(matchedSong.id);
- });
- restoredCount++;
- });
- saveStorageLocalOnly(); drawUI();
- if (!silent && msgEl) msgEl.innerText = "Restored " + restoredCount + " playlist(s) from GitHub!";
- })
- .catch(function() { if (!silent && msgEl) msgEl.innerText = "No playlist backup found in " + repoName + "."; });
-}
-
-function renderRepoControls() {
- var sel = document.getElementById("uploadRepoSelect");
- var prevVal = sel.value;
- sel.innerHTML = "";
- userRepos.forEach(function(r) {
- var opt = document.createElement("option");
- opt.value = r; opt.innerText = r;
- sel.appendChild(opt);
- });
- if (prevVal && userRepos.indexOf(prevVal) !== -1) sel.value = prevVal;
-
- var chkBox = document.getElementById("syncRepoList");
- chkBox.innerHTML = "";
- var allRow = document.createElement("label");
- allRow.className = "repo-chk-item";
- allRow.innerHTML = "<input type='checkbox' id='chkAllRepos' checked> <b>All Music Repos (" + userRepos.length + ")</b>";
- chkBox.appendChild(allRow);
-
- userRepos.forEach(function(r) {
- var row = document.createElement("label");
- row.className = "repo-chk-item";
- row.innerHTML = "<input type='checkbox' class='repo-chk' value='" + r + "' checked> <span>" + r + "</span>";
- chkBox.appendChild(row);
- });
-
- document.getElementById("chkAllRepos").addEventListener("change", function() {
- var checked = this.checked;
- document.querySelectorAll(".repo-chk").forEach(function(c) { c.checked = checked; });
- });
-}
-
-function fetchUserRepos(autoSyncAfter) {
- fetch("https://api.github.com/users/" + GH_USER + "/repos?per_page=100")
- .then(function(r) { return r.json(); })
- .then(function(list) {
- if (Array.isArray(list) && list.length > 0) {
- var filtered = list
- .map(function(item) { return item.name; })
- .filter(function(name) { return isMusicRepo(name); });
- userRepos = filtered.length > 0 ? filtered : ["My-songs"];
- try { localStorage.setItem("vibe_user_repos", JSON.stringify(userRepos)); } catch (e) {}
- renderRepoControls();
- }
- if (autoSyncAfter) syncSelectedRepos(true, true);
- })
- .catch(function() { if (autoSyncAfter) syncSelectedRepos(true, true); });
-}
-
-function createNewGitHubRepo() {
- var rName = document.getElementById("newRepoName").value.trim().split(" ").join("-");
- var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
- var msg = document.getElementById("repoCreateMsg");
- if (!rName) { alert("Enter new repository name!"); return; }
- if (!token) { alert("First unlock & save your GitHub Token in the Token option above!"); return; }
-
- if (!isMusicRepo(rName)) {
- rName = rName + "-songs";
- }
-
- msg.innerText = "Creating repository " + rName + "...";
- fetch("https://api.github.com/user/repos", {
- method: "POST",
- headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify({ name: rName, auto_init: true, private: false })
- })
- .then(function(r) { return r.json(); })
- .then(function(data) {
- if (data && data.name) {
- if (userRepos.indexOf(data.name) === -1) userRepos.unshift(data.name);
- localStorage.setItem("vibe_user_repos", JSON.stringify(userRepos));
- renderRepoControls();
- document.getElementById("uploadRepoSelect").value = data.name;
- document.getElementById("newRepoName").value = "";
- msg.innerText = "Repository '" + data.name + "' created!";
- } else msg.innerText = "Error: " + (data.message || "Could not create repo");
- })
- .catch(function() { msg.innerText = "Network error."; });
-}
-
-function initSavedData() {
- try {
- var t = localStorage.getItem("vibe_gh_token"); if (t) document.getElementById("ghToken").value = t;
- var ur = localStorage.getItem("vibe_user_repos");
- if (ur) {
- var parsedRepos = JSON.parse(ur).filter(function(name) { return isMusicRepo(name); });
- userRepos = parsedRepos.length > 0 ? parsedRepos : ["My-songs"];
- }
- var hs = localStorage.getItem("vibe_hidden_songs_v1"); if (hs) hiddenSongs = JSON.parse(hs);
- var c = localStorage.getItem("vibe_cloud_v2"); if (c) cloudSongs = JSON.parse(c);
- var p = localStorage.getItem("vibe_pl_v2"); if (p) playlists = JSON.parse(p);
- if (!playlists["All Songs"]) playlists["All Songs"] = [];
- if (!playlists["Offline"]) playlists["Offline"] = [];
- } catch (e) { cloudSongs = []; playlists = { "All Songs": [], "Offline": [] }; hiddenSongs = []; }
- updatePinUI();
- renderRepoControls();
-}
-
-function initDatabase() {
- try {
- var req = indexedDB.open("VibeOfflineSongsV2", 1);
- req.onupgradeneeded = function(e) { if (!e.target.result.objectStoreNames.contains("mp3s")) e.target.result.createObjectStore("mp3s", { keyPath: "id" }); };
- req.onsuccess = function(e) { db = e.target.result; loadSavedLocalSongs(); };
- req.onerror = function() { mergeAndDraw(); };
- } catch (err) { mergeAndDraw(); }
-}
-
-function loadSavedLocalSongs() {
- if (!db) { mergeAndDraw(); return; }
- var getAll = db.transaction("mp3s", "readonly").objectStore("mp3s").getAll();
- getAll.onsuccess = function() {
- localSongs = getAll.result || [];
- localSongs.forEach(function(ls) {
- if (playlists["Offline"].indexOf(ls.id) === -1) playlists["Offline"].push(ls.id);
- });
- saveStorageLocalOnly();
- mergeAndDraw();
- };
- getAll.onerror = function() { mergeAndDraw(); };
-}
-
-/* Sort all songs in Alphabetical Order (A-Z & Natural Numbers) */
-function mergeAndDraw() {
- songs = localSongs.concat(cloudSongs);
- songs.sort(function(a, b) {
- return (a.name || "").localeCompare((b.name || ""), undefined, { numeric: true, sensitivity: "base" });
- });
- drawUI();
-}
-
-function switchTab(tabName) {
- activeTab = tabName;
- ["home", "search", "add", "create", "library"].forEach(function(t) {
- document.getElementById("page-" + t).classList.toggle("active-page", t === tabName);
- document.getElementById("nav-" + t).classList.toggle("active-nav", t === tabName);
- });
- if (tabName === "search") renderSearch();
- document.getElementById("miniBar").style.display = (activeTab !== "home" && curSongId) ? "flex" : "none";
-}
-
-function renderSearch() {
- var q = document.getElementById("globalSearch").value.trim().toLowerCase();
- var resEl = document.getElementById("searchResultsList");
- resEl.innerHTML = "";
- var matched = q.length > 0 ? songs.filter(function(s) { return s.name.toLowerCase().indexOf(q) !== -1; }) : songs;
- if (!matched.length) { resEl.innerHTML = "<div style='color:#64748B; text-align:center; padding:18px;'>No matching songs found</div>"; return; }
- matched.forEach(function(s, idx) { resEl.appendChild(createSongRowElement(s, idx, matched, "All Songs")); });
-}
-
-function cleanFileName(name) {
- var d = name.lastIndexOf(".");
- var base = d > 0 ? name.substring(0, d) : name;
- var uIdx = base.indexOf("_");
- if (uIdx > 10 && !isNaN(base.substring(0, uIdx))) base = base.substring(uIdx + 1);
- return base.split("_").join(" ");
-}
-
-function loadLocalFiles(event) {
- var files = event.target.files; if (!files || !files.length) return;
- var msg = document.getElementById("saveMsg"); msg.innerText = "Saving " + files.length + " song(s)...";
- var done = 0;
- for (var i = 0; i < files.length; i++) {
- (function(file, idx) {
- var reader = new FileReader();
- reader.onload = function(e) {
- var obj = { id: "loc_" + Date.now() + "_" + idx, name: cleanFileName(file.name), url: e.target.result, type: "Offline" };
- localSongs.push(obj);
- if (playlists["Offline"].indexOf(obj.id) === -1) playlists["Offline"].push(obj.id);
- if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(obj);
- if (++done === files.length) {
- saveStorageLocalOnly();
- msg.innerText = "Saved to Offline Library!";
- setTimeout(function() { msg.innerText = ""; }, 2500);
- mergeAndDraw();
- }
- };
- reader.readAsDataURL(file);
- })(files[i], i);
- }
-}
-
-function downloadCloudSongOffline(songObj) {
- var btn = document.getElementById("menuDownloadBtn");
- if (btn) btn.innerHTML = "<span>⏳ Downloading Offline...</span>";
- fetch(toFastCdnUrl(songObj.url))
- .then(function(r) { return r.ok ? r.blob() : fetch(songObj.url).then(function(r2) { return r2.blob(); }); })
- .then(function(blob) {
- var reader = new FileReader();
- reader.onload = function(e) {
- var offId = "loc_off_" + Date.now();
- var offSong = { id: offId, name: songObj.name, url: e.target.result, type: "Offline" };
- localSongs.push(offSong);
- if (!playlists["Offline"]) playlists["Offline"] = [];
- if (playlists["Offline"].indexOf(offId) === -1) playlists["Offline"].push(offId);
- if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(offSong);
- saveStorageLocalOnly(); mergeAndDraw(); closeSongMenu();
- alert("'" + songObj.name + "' saved in Offline Playlist!");
- };
- reader.readAsDataURL(blob);
- })
- .catch(function() { closeSongMenu(); alert("Download failed. Check internet."); });
-}
-
-function syncSelectedRepos(silent, forceAll) {
- var msg = document.getElementById("ghMsg");
- var targetRepos = forceAll ? userRepos.slice() : [];
- if (!forceAll) document.querySelectorAll(".repo-chk:checked").forEach(function(c) { targetRepos.push(c.value); });
- targetRepos = targetRepos.filter(function(r) { return isMusicRepo(r); });
- if (!targetRepos.length) { if (!silent) alert("Select at least one music repository!"); return; }
- if (!silent && msg) msg.innerText = "Syncing " + targetRepos.length + " repo(s)...";
-
- var completed = 0, totalAdded = 0;
- targetRepos.forEach(function(repoName) {
- fetch("https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/")
- .then(function(r) { return r.json(); })
- .then(function(items) {
- if (Array.isArray(items)) {
- items.forEach(function(item, idx) {
- if (item.type === "file" && item.download_url) {
- var low = item.name.toLowerCase();
- if (low.endsWith(".mp3") || low.endsWith(".m4a") || low.endsWith(".wav") || low.endsWith(".ogg")) {
- var isHidden = hiddenSongs.some(function(h) { return h.url === item.download_url; });
- var exists = cloudSongs.some(function(s) { return s.url === item.download_url; });
- if (!exists && !isHidden) {
- cloudSongs.push({
- id: "cld_" + repoName + "_" + Date.now() + "_" + idx,
- name: cleanFileName(item.name),
- url: item.download_url,
- type: repoName,
- repo: repoName,
- path: item.path,
- sha: item.sha
- });
- totalAdded++;
- }
- }
- }
- });
- }
- })
- .finally(function() {
- completed++;
- if (completed === targetRepos.length) {
- if (totalAdded > 0) { saveStorageLocalOnly(); mergeAndDraw(); }
- restorePlaylistsFromGitHub(true);
- if (!silent && msg) msg.innerText = totalAdded > 0 ? ("Synced " + totalAdded + " new song(s)!") : "All music repos up to date!";
- }
- });
- });
-}
-
-function uploadToGitHub() {
- var repoName = document.getElementById("uploadRepoSelect").value;
- var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
- var fileInput = document.getElementById("ghFile"), msg = document.getElementById("uploadMsg");
- if (!repoName) { alert("Select a Repository!"); return; }
- if (!token) { alert("Open top ⋮ menu → GitHub Token & PIN, unlock & save your Token first!"); return; }
- if (!fileInput.files.length) { alert("Select an MP3 file!"); return; }
-
- var file = fileInput.files[0], safeName = Date.now() + "_" + file.name.split(" ").join("_"), displayName = cleanFileName(file.name);
- msg.innerText = "Uploading to " + repoName + "...";
- var reader = new FileReader();
- reader.onload = function(e) {
- var b64 = e.target.result.substring(e.target.result.indexOf(",") + 1);
- fetch("https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(safeName), {
- method: "PUT", headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify({ message: "Add " + displayName, content: b64 })
- }).then(function(r) { return r.json(); }).then(function(data) {
- if (data && data.content && data.content.download_url) {
- hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== data.content.download_url; });
- cloudSongs.push({
- id: "cld_" + Date.now(),
- name: displayName,
- url: data.content.download_url,
- type: repoName,
- repo: repoName,
- path: data.content.path,
- sha: data.content.sha
- });
- saveStorageLocalOnly(); mergeAndDraw(); fileInput.value = ""; msg.innerText = "Uploaded to " + repoName + "!";
- setTimeout(function() { msg.innerText = ""; }, 3000);
- } else msg.innerText = "Error: " + (data.message || "Failed");
- }).catch(function() { msg.innerText = "Network error."; });
- };
- reader.readAsDataURL(file);
-}
-
-function saveCloudSong() {
- var name = document.getElementById("cName").value.trim(), u = document.getElementById("cUrl").value.trim();
- if (!name || !u) { alert("Enter Name and Link"); return; }
- if (u.toLowerCase().indexOf("github.com/") !== -1 && u.indexOf("/blob/") !== -1) u = u.split("github.com/").join("raw.githubusercontent.com/").split("/blob/").join("/");
- if (u.indexOf("dropbox.com") !== -1 && u.indexOf("dl=0") !== -1) u = u.split("dl=0").join("dl=1");
- hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== u; });
- cloudSongs.push({ id: "cld_" + Date.now(), name: name, url: u, type: "Cloud" });
- saveStorageLocalOnly(); document.getElementById("cName").value = ""; document.getElementById("cUrl").value = ""; mergeAndDraw(); alert("Added!");
-}
-
-/* Rename Song in VIBE + Auto-Rename File in GitHub Repository */
-function renameSongEverywhere() {
- if (!menuContext) return;
- var songObj = menuContext.song;
- var newName = document.getElementById("renameInput").value.trim();
- var statusEl = document.getElementById("renameStatusMsg");
-
- if (!newName) { alert("Please enter a new song name!"); return; }
- if (newName === songObj.name) { closeSongMenu(); return; }
-
- // 1. Local Offline Song Rename
- if (songObj.id.indexOf("loc_") === 0) {
- songObj.name = newName;
- if (db) db.transaction("mp3s", "readwrite").objectStore("mp3s").put(songObj);
- if (curSongId === songObj.id) {
- document.getElementById("songTitle").innerText = newName;
- document.getElementById("miniTitle").innerText = newName;
- updateMediaSession(songObj);
- }
- saveStorageLocalOnly(); mergeAndDraw(); closeSongMenu();
- return;
- }
-
- // 2. GitHub Cloud Song Rename
- var isGitHubRepoSong = (songObj.id.indexOf("cld_") === 0 && (songObj.repo || isMusicRepo(songObj.type)));
- if (!isGitHubRepoSong) {
- songObj.name = newName;
- if (curSongId === songObj.id) {
- document.getElementById("songTitle").innerText = newName;
- document.getElementById("miniTitle").innerText = newName;
- updateMediaSession(songObj);
- }
- saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
- return;
- }
-
- var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
- if (!token) {
- alert("GitHub లో కూడా పేరు మారాలంటే ముందుగా top ⋮ menu → GitHub Token & PIN లో మీ Token ని Unlock చేయండి!");
- return;
- }
-
- var repoName = songObj.repo || songObj.type;
- var oldPath = songObj.path;
- if (!oldPath && songObj.url) {
- var parts = songObj.url.split("/");
- oldPath = decodeURIComponent(parts[parts.length - 1]);
- }
- var extMatch = oldPath.match(/\.[^/.]+$/);
- var ext = extMatch ? extMatch[0] : ".mp3";
- var safeNewFileName = newName.replace(/[\\/:*?"<>|#%]/g, "").trim().split(" ").join("_") + ext;
-
- if (oldPath === safeNewFileName) {
- songObj.name = newName;
- saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
- return;
- }
-
- statusEl.innerText = "Updating name in GitHub (" + repoName + ")...";
- var oldApiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(oldPath);
- var newApiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(safeNewFileName);
- var oldSha = songObj.sha;
-
- fetch(oldApiUrl, { headers: { "Authorization": "token " + token } })
- .then(function(r) { return r.json(); })
- .then(function(info) {
- if (info && info.sha) oldSha = info.sha;
- return fetch(songObj.url);
- })
- .then(function(r) { return r.blob(); })
- .then(function(blob) {
- return new Promise(function(resolve, reject) {
- var reader = new FileReader();
- reader.onload = function(e) {
- resolve(e.target.result.substring(e.target.result.indexOf(",") + 1));
- };
- reader.onerror = reject;
- reader.readAsDataURL(blob);
- });
- })
- .then(function(b64Content) {
- return fetch(newApiUrl, {
- method: "PUT",
- headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify({
- message: "Rename to " + safeNewFileName,
- content: b64Content
- })
- });
- })
- .then(function(r) { return r.json(); })
- .then(function(newData) {
- if (!newData || !newData.content || !newData.content.download_url) {
- throw new Error((newData && newData.message) || "Failed to create renamed file on GitHub");
- }
- songObj.name = newName;
- songObj.url = newData.content.download_url;
- songObj.path = newData.content.path;
- songObj.sha = newData.content.sha;
-
- if (curSongId === songObj.id) {
- document.getElementById("songTitle").innerText = newName;
- document.getElementById("miniTitle").innerText = newName;
- updateMediaSession(songObj);
- }
-
- return fetch(oldApiUrl, {
- method: "DELETE",
- headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify({
- message: "Remove old filename " + oldPath,
- sha: oldSha
- })
- });
- })
- .then(function() {
- saveStorageAndSyncPlaylists();
- mergeAndDraw();
- closeSongMenu();
- alert("Song renamed in VIBE & GitHub (" + safeNewFileName + ")!");
- })
- .catch(function(err) {
- statusEl.innerText = "Error: " + (err.message || "Could not rename on GitHub");
- });
-}
-
-function saveStorageLocalOnly() {
- try {
- localStorage.setItem("vibe_cloud_v2", JSON.stringify(cloudSongs));
- localStorage.setItem("vibe_pl_v2", JSON.stringify(playlists));
- localStorage.setItem("vibe_hidden_songs_v1", JSON.stringify(hiddenSongs));
- } catch (e) {}
-}
-
-function saveStorageAndSyncPlaylists() {
- saveStorageLocalOnly();
- backupPlaylistsToGitHub(true);
-}
-
-function makePlaylist() {
- var name = document.getElementById("plName").value.trim();
- if (!name || playlists[name]) { alert("Enter unique name"); return; }
- playlists[name] = []; activePl = name; document.getElementById("plName").value = "";
- saveStorageAndSyncPlaylists(); drawUI(); switchTab("library");
-}
-
-function deletePlaylist(plName) {
- if (plName === "All Songs" || plName === "Offline" || !confirm("Delete " + plName + "?")) return;
- delete playlists[plName]; if (activePl === plName) activePl = "All Songs"; if (playingPl === plName) playingPl = "All Songs";
- saveStorageAndSyncPlaylists(); drawUI();
-}
-
-function deleteFromVibeOnly(songObj, fromPl) {
- if (fromPl !== "All Songs" && fromPl !== "Offline") {
- playlists[fromPl] = playlists[fromPl].filter(function(id) { return id !== songObj.id; });
- saveStorageAndSyncPlaylists(); drawUI();
- return;
- }
- if (!confirm("Remove '" + songObj.name + "' from VIBE app? (You can restore it anytime)")) return;
- if (songObj.url && songObj.id.indexOf("cld_") === 0) {
- var alreadyHid = hiddenSongs.some(function(h) { return h.url === songObj.url; });
- if (!alreadyHid) hiddenSongs.push(songObj);
- }
- localSongs = localSongs.filter(function(s) { return s.id !== songObj.id; });
- cloudSongs = cloudSongs.filter(function(s) { return s.id !== songObj.id; });
- if (db && songObj.id.indexOf("loc_") === 0) db.transaction("mp3s", "readwrite").objectStore("mp3s").delete(songObj.id);
- Object.keys(playlists).forEach(function(pl) {
- playlists[pl] = playlists[pl].filter(function(id) { return id !== songObj.id; });
- });
- saveStorageAndSyncPlaylists(); mergeAndDraw();
-}
-
-function renderHiddenSongsList() {
- var listEl = document.getElementById("hiddenSongsCheckList");
- listEl.innerHTML = "";
- if (!hiddenSongs.length) {
- listEl.innerHTML = "<div style='color:#64748B; font-size:12px; padding:8px;'>No hidden songs available.</div>";
- return;
- }
- hiddenSongs.forEach(function(s, idx) {
- var row = document.createElement("label");
- row.className = "repo-chk-item";
- row.innerHTML = "<input type='checkbox' class='hid-song-chk' value='" + idx + "'> <span style='flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'>" + s.name + " <small style='color:#64748B'>(" + (s.type || "Cloud") + ")</small></span>";
- listEl.appendChild(row);
- });
-}
-
-function restoreSelectedHiddenSongs() {
- var checkedBoxes = document.querySelectorAll(".hid-song-chk:checked");
- if (!checkedBoxes.length) { alert("Please mark at least one song to restore!"); return; }
- var selectedIndices = [];
- checkedBoxes.forEach(function(cb) { selectedIndices.push(parseInt(cb.value, 10)); });
-
- var remainingHidden = [];
- var restoredCount = 0;
- hiddenSongs.forEach(function(s, idx) {
- if (selectedIndices.indexOf(idx) !== -1) {
- var exists = cloudSongs.some(function(c) { return c.url === s.url; });
- if (!exists) {
- s.id = "cld_restored_" + Date.now() + "_" + idx;
- cloudSongs.push(s);
- }
- restoredCount++;
- } else remainingHidden.push(s);
- });
-
- hiddenSongs = remainingHidden;
- saveStorageLocalOnly(); mergeAndDraw(); renderHiddenSongsList();
- alert(restoredCount + " song(s) restored to All Songs!");
-}
-
-function deleteFromGitHubRepo(songObj) {
- var token = localStorage.getItem("vibe_gh_token") || document.getElementById("ghToken").value.trim();
- if (!token) { alert("Open top ⋮ menu → GitHub Token & PIN, unlock & save your Token first!"); return; }
- if (!confirm("PERMANENT DELETE: Delete '" + songObj.name + "' from GitHub Repository AND VIBE?")) return;
-
- var btn = document.getElementById("menuDelRepoBtn");
- if (btn) btn.innerHTML = "<span>⏳ Deleting from GitHub...</span>";
-
- var repoName = songObj.repo || songObj.type;
- var filePath = songObj.path;
- if (!filePath && songObj.url) {
- var parts = songObj.url.split("/");
- filePath = decodeURIComponent(parts[parts.length - 1]);
- }
-
- var apiUrl = "https://api.github.com/repos/" + GH_USER + "/" + encodeURIComponent(repoName) + "/contents/" + encodeURIComponent(filePath);
-
- fetch(apiUrl, { headers: { "Authorization": "token " + token } })
- .then(function(r) { return r.json(); })
- .then(function(info) {
- var fileSha = (info && info.sha) ? info.sha : songObj.sha;
- if (!fileSha) throw new Error("File not found in repo");
- return fetch(apiUrl, {
- method: "DELETE",
- headers: { "Authorization": "token " + token, "Content-Type": "application/json" },
- body: JSON.stringify({ message: "Delete " + songObj.name, sha: fileSha })
- });
- })
- .then(function(r) { return r.json(); })
- .then(function() {
- cloudSongs = cloudSongs.filter(function(s) { return s.id !== songObj.id; });
- hiddenSongs = hiddenSongs.filter(function(h) { return h.url !== songObj.url; });
- Object.keys(playlists).forEach(function(pl) {
- playlists[pl] = playlists[pl].filter(function(id) { return id !== songObj.id; });
- });
- saveStorageAndSyncPlaylists(); mergeAndDraw(); closeSongMenu();
- alert("Deleted permanently from GitHub Repository & VIBE!");
- })
- .catch(function() {
- closeSongMenu();
- alert("Could not delete from GitHub. Check Token or Repo permissions.");
- });
-}
-
-function getSongsByPlaylist(plName) {
- if (plName === "All Songs" || !playlists[plName]) return songs;
- var ids = playlists[plName] || []; return songs.filter(function(s) { return ids.indexOf(s.id) !== -1; });
-}
-
-function openSongMenu(songObj, idx, listRef, contextPl) {
- menuContext = { song: songObj, idx: idx, list: listRef, pl: contextPl };
- document.getElementById("menuSongTitle").innerText = songObj.name + " (" + songObj.type + ")";
- var isCurPlaying = (curSongId === songObj.id && !activeMedia.paused);
- document.getElementById("menuPlayPauseBtn").innerHTML = isCurPlaying ? "<span>⏸️ Pause Song</span>" : "<span>▶️ Play Song</span>";
-
- var isCloud = (songObj.id.indexOf("cld_") === 0);
- document.getElementById("menuDownloadBtn").style.display = isCloud ? "flex" : "none";
- document.getElementById("menuDownloadBtn").innerHTML = "<span>⬇️ Download Offline</span>";
- document.getElementById("menuDelRepoBtn").style.display = isCloud ? "flex" : "none";
- document.getElementById("menuDelRepoBtn").innerHTML = "<span>🔥 Delete from Repository (Permanent)</span>";
-
- document.getElementById("plPickerBox").style.display = "none";
- document.getElementById("renameBox").style.display = "none";
- document.getElementById("renameStatusMsg").innerText = "";
- document.getElementById("renameInput").value = songObj.name;
-
- document.getElementById("songMenuOverlay").style.display = "flex";
-}
-function closeSongMenu() {
- document.getElementById("songMenuOverlay").style.display = "none";
- document.getElementById("plPickerBox").style.display = "none";
- document.getElementById("renameBox").style.display = "none";
- menuContext = null;
-}
-
-function createSongRowElement(s, idx, listRef, contextPl) {
- var row = document.createElement("div");
- row.className = "song-row" + (s.id === curSongId ? " playing-song" : "");
-
- var sp = document.createElement("span");
- sp.className = "song-name-txt";
- sp.innerHTML = (idx + 1) + ". " + s.name + " <small style='color:#64748B'>(" + s.type + ")</small>";
-
- var dots = document.createElement("button");
- dots.className = "dots-btn";
- dots.innerText = "⋮";
- dots.addEventListener("click", function(ev) {
- ev.stopPropagation();
- openSongMenu(s, idx, listRef, contextPl);
- });
-
- row.addEventListener("click", function() {
- playingPl = contextPl;
- if (isShuffle) rebuildShuffleQueue(playingPl, s.id);
- playSongFromList(listRef, idx);
- });
-
- row.appendChild(sp);
- row.appendChild(dots);
- return row;
-}
-
-function drawUI() {
- document.getElementById("countText").innerText = songs.length + " Songs";
- document.getElementById("hiddenCountText").innerText = hiddenSongs.length;
-
- var tabs = document.getElementById("plTabs"); tabs.innerHTML = "";
- var fixed = ["All Songs", "Offline"];
- var custom = Object.keys(playlists).filter(function(k) { return fixed.indexOf(k) === -1; });
- var plKeys = fixed.concat(custom);
-
- plKeys.forEach(function(pl) {
- var b = document.createElement("button"); b.className = "chip" + (pl === activePl ? " active" : ""); b.innerText = pl;
- b.addEventListener("click", function() { activePl = pl; drawUI(); }); tabs.appendChild(b);
- });
-
- var plCtrl = document.getElementById("plControls"); plCtrl.innerHTML = "";
- if (activePl !== "All Songs") {
- var w = document.createElement("div"); w.className = "pl-actions";
- var pb = document.createElement("button"); pb.className = "pl-play-btn"; pb.innerText = "Play " + activePl;
- pb.addEventListener("click", function() {
- var l = getSongsByPlaylist(activePl);
- if (l.length) {
- playingPl = activePl;
- if (isShuffle) {
- rebuildShuffleQueue(playingPl, null);
- var firstId = shuffleQueue.shift();
- var firstIdx = l.findIndex(function(x) { return x.id === firstId; });
- playSongFromList(l, firstIdx >= 0 ? firstIdx : 0);
- } else {
- playSongFromList(l, 0);
- }
- switchTab("home");
- }
- });
- w.appendChild(pb);
- if (activePl !== "Offline") {
- var dbn = document.createElement("button"); dbn.className = "pl-del-btn"; dbn.innerText = "Delete";
- dbn.addEventListener("click", function() { deletePlaylist(activePl); });
- w.appendChild(dbn);
- }
- plCtrl.appendChild(w);
- }
-
- var listEl = document.getElementById("songList"); listEl.innerHTML = "";
- var list = getSongsByPlaylist(activePl);
- if (!list.length) listEl.innerHTML = "<div style='color:#64748B; text-align:center; padding:15px;'>No songs in this list</div>";
- else list.forEach(function(s, idx) { listEl.appendChild(createSongRowElement(s, idx, list, activePl)); });
-
- document.getElementById("homePlName").innerText = playingPl;
- var homeEl = document.getElementById("homeSongList"); homeEl.innerHTML = "";
- var hList = getSongsByPlaylist(playingPl);
- if (!hList.length) homeEl.innerHTML = "<div style='color:#64748B; text-align:center; padding:12px;'>No songs yet. Tap Add Song!</div>";
- else hList.forEach(function(s, idx) { homeEl.appendChild(createSongRowElement(s, idx, hList, playingPl)); });
-
- var crEl = document.getElementById("createdPlList"); crEl.innerHTML = "";
- if (!custom.length) crEl.innerHTML = "<div style='color:#64748B; font-size:13px;'>No custom playlists yet.</div>";
- else custom.forEach(function(pl) {
- var it = document.createElement("div"); it.className = "song-row";
- it.innerHTML = "<span class='song-name-txt'>" + pl + " <small style='color:#64748B'>(" + playlists[pl].length + " songs)</small></span>";
- var ob = document.createElement("button"); ob.className = "add-btn"; ob.innerText = "Open";
- ob.addEventListener("click", function() { activePl = pl; drawUI(); switchTab("library"); });
- it.appendChild(ob); crEl.appendChild(it);
- });
- renderSearch();
- document.getElementById("miniBar").style.display = (activeTab !== "home" && curSongId) ? "flex" : "none";
-}
-
-function setPlayIcons(p) {
- var ic = p ? "⏸️" : "▶️";
- playBtn.innerText = ic;
- miniPlayBtn.innerText = ic;
- var mainBox = document.getElementById("mainPlayerBox");
- if (mainBox) {
- if (p) mainBox.classList.add("is-playing");
- else mainBox.classList.remove("is-playing");
- }
-}
-
-/* Metadata Only — Native Android MediaPlaybackService handles controls & AudioFocus */
-function updateMediaSession(songObj) {
- if (!("mediaSession" in navigator)) return;
- var artUrl = "";
- var imgEl = document.getElementById("topLogoImg");
- if (imgEl && imgEl.src && imgEl.style.display !== "none" && imgEl.src.indexOf("http") === 0) {
- artUrl = imgEl.src;
- } else {
- artUrl = "https://bala11krishna.github.io/VIBE/logo.png";
- }
-
- try {
- navigator.mediaSession.metadata = new MediaMetadata({
- title: songObj.name || "VIBE Song",
- artist: songObj.type ? ("VIBE • " + songObj.type) : "VIBE Music",
- album: playingPl || "All Songs",
- artwork: [
- { src: artUrl, sizes: "96x96", type: "image/png" },
- { src: artUrl, sizes: "192x192", type: "image/png" },
- { src: artUrl, sizes: "512x512", type: "image/png" }
- ]
- });
- } catch (e) {}
-}
-
-function updateMediaPositionState() {
- if ("mediaSession" in navigator && "setPositionState" in navigator.mediaSession) {
- try {
- if (activeMedia.duration && !isNaN(activeMedia.duration) && isFinite(activeMedia.duration)) {
- navigator.mediaSession.setPositionState({
- duration: activeMedia.duration,
- playbackRate: activeMedia.playbackRate || 1,
- position: Math.min(activeMedia.currentTime || 0, activeMedia.duration)
- });
- }
- } catch (e) {}
- }
-}
-
-/* Fast CDN Streaming + Smooth Raw GitHub Fallback */
-function playSongFromList(list, idx) {
- if (idx < 0 || idx >= list.length) return;
- var s = list[idx]; curSongId = s.id;
- setMediaMode(false);
- document.getElementById("songTitle").innerText = s.name;
- document.getElementById("miniTitle").innerText = s.name;
- document.getElementById("songSub").innerText = "Buffering • " + s.type + "...";
-
- var primaryUrl = toFastCdnUrl(s.url);
- var triedFallback = false;
-
- function switchToRawFallback() {
- if (!triedFallback && primaryUrl !== s.url) {
- triedFallback = true;
- audioPlayer.src = s.url;
- audioPlayer.play().then(function() {
- document.getElementById("songSub").innerText = s.type + " | " + playingPl;
- setPlayIcons(true);
- scheduleNextSongPreload();
- }).catch(function() {
- document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
- setPlayIcons(false);
- });
- } else {
- document.getElementById("songSub").innerText = "Offline? Play from Offline Playlist";
- setPlayIcons(false);
- }
- }
-
- audioPlayer.onerror = function() {
- switchToRawFallback();
- };
-
- audioPlayer.src = primaryUrl;
- updateMediaSession(s);
- audioPlayer.play().then(function() {
- document.getElementById("songSub").innerText = s.type + " | " + playingPl;
- setPlayIcons(true);
- updateMediaSession(s);
- scheduleNextSongPreload();
- }).catch(function(err) {
- if (err && err.name === "AbortError") return;
- switchToRawFallback();
- });
- drawUI();
-}
-
-function togglePlay() {
- var l = getSongsByPlaylist(playingPl);
- if (!activeMedia.src && l.length) {
- if (isShuffle) {
- rebuildShuffleQueue(playingPl, null);
- var fId = shuffleQueue.shift();
- var fIdx = l.findIndex(function(x) { return x.id === fId; });
- playSongFromList(l, fIdx >= 0 ? fIdx : 0);
- } else {
- playSongFromList(l, 0);
- }
- return;
- }
- if (activeMedia.paused) { activeMedia.play(); setPlayIcons(true); } else { activeMedia.pause(); setPlayIcons(false); }
-}
-
-/* Full-Cycle Shuffle Next Song */
-function nextSong() {
- var l = getSongsByPlaylist(playingPl); if (!l.length) return;
- var i = l.findIndex(function(s) { return s.id === curSongId; });
-
- if (isShuffle) {
- if (shufflePlContext !== playingPl || shuffleQueue.length === 0) {
- rebuildShuffleQueue(playingPl, curSongId);
- }
- while (shuffleQueue.length > 0) {
- var nextId = shuffleQueue.shift();
- var foundIdx = l.findIndex(function(s) { return s.id === nextId; });
- if (foundIdx !== -1) {
- playSongFromList(l, foundIdx);
- return;
- }
- }
- playSongFromList(l, 0);
- } else if (i + 1 < l.length) {
- playSongFromList(l, i + 1);
- } else if (repeatMode === 1) {
- playSongFromList(l, 0);
- } else {
- setPlayIcons(false);
- }
-}
-
-function prevSong() {
- var l = getSongsByPlaylist(playingPl); if (!l.length) return;
- var i = l.findIndex(function(s) { return s.id === curSongId; });
- if (activeMedia.currentTime > 3) activeMedia.currentTime = 0; else playSongFromList(l, i > 0 ? i - 1 : l.length - 1);
-}
-function fmt(t) { if (isNaN(t)) return "0:00"; var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
-
-function bindMediaEvents(el) {
- el.ontimeupdate = function() {
- if (el === activeMedia && el.duration) {
- seekBar.value = (el.currentTime / el.duration) * 100;
- document.getElementById("curTime").innerText = fmt(el.currentTime);
- document.getElementById("totTime").innerText = fmt(el.duration);
- }
- };
- el.onloadedmetadata = function() {
- if (el === activeMedia) updateMediaPositionState();
- };
- el.onended = function() {
- if (el !== activeMedia) return;
- if (repeatMode === 2) { el.currentTime = 0; el.play(); } else nextSong();
- };
- el.onplay = function() {
- if (el === activeMedia) {
- setPlayIcons(true);
- updateMediaPositionState();
- var curObj = songs.find(function(x) { return x.id === curSongId; });
- if (curObj) {
- document.getElementById("songSub").innerText = curObj.type + " | " + playingPl;
- }
- }
- };
- el.onpause = function() {
- if (el === activeMedia) {
- setPlayIcons(false);
- updateMediaPositionState();
- }
- };
-}
-bindMediaEvents(audioPlayer);
-bindMediaEvents(videoPlayer);
-
-document.getElementById("topSettingsBtn").addEventListener("click", function() {
- closeAllAccordions();
- document.getElementById("plCloudMsg").innerText = "";
- document.getElementById("repoCreateMsg").innerText = "";
- document.getElementById("ghMsg").innerText = "";
- document.getElementById("settingsOverlay").style.display = "flex";
-});
-document.getElementById("closeSettingsBtn").addEventListener("click", function() { document.getElementById("settingsOverlay").style.display = "none"; });
-document.getElementById("settingsOverlay").addEventListener("click", function(e) { if (e.target === this) this.style.display = "none"; });
-document.getElementById("backupPlCloudBtn").addEventListener("click", function() { backupPlaylistsToGitHub(false); });
-document.getElementById("restorePlCloudBtn").addEventListener("click", function() { restorePlaylistsFromGitHub(false); });
-
-document.getElementById("songMenuOverlay").addEventListener("click", function(e) { if (e.target === this) closeSongMenu(); });
-document.getElementById("menuCloseBtn").addEventListener("click", closeSongMenu);
-document.getElementById("menuPlayPauseBtn").addEventListener("click", function() {
- if (!menuContext) return;
- var ctx = menuContext; closeSongMenu();
- if (curSongId === ctx.song.id) togglePlay();
- else {
- playingPl = ctx.pl;
- if (isShuffle) rebuildShuffleQueue(playingPl, ctx.song.id);
- playSongFromList(ctx.list, ctx.idx);
- }
-});
-
-/* Rename Song Event Listeners */
-document.getElementById("menuRenameBtn").addEventListener("click", function() {
- document.getElementById("plPickerBox").style.display = "none";
- document.getElementById("renameBox").style.display = "block";
- document.getElementById("renameInput").focus();
-});
-document.getElementById("confirmRenameBtn").addEventListener("click", renameSongEverywhere);
-
-document.getElementById("menuDownloadBtn").addEventListener("click", function() { if (menuContext) downloadCloudSongOffline(menuContext.song); });
-document.getElementById("menuAddPlBtn").addEventListener("click", function() {
- var names = Object.keys(playlists).filter(function(k) { return k !== "All Songs" && k !== "Offline"; });
- if (!names.length) { alert("First create a playlist in Create tab!"); return; }
- document.getElementById("renameBox").style.display = "none";
- var sel = document.getElementById("plDropdownSelect"); sel.innerHTML = "";
- names.forEach(function(n) { var opt = document.createElement("option"); opt.value = n; opt.innerText = n; sel.appendChild(opt); });
- document.getElementById("plPickerBox").style.display = "block";
-});
-document.getElementById("confirmAddPlBtn").addEventListener("click", function() {
- if (!menuContext) return;
- var target = document.getElementById("plDropdownSelect").value, songId = menuContext.song.id;
- if (target && playlists[target]) {
- if (playlists[target].indexOf(songId) === -1) { playlists[target].push(songId); saveStorageAndSyncPlaylists(); alert("Added to '" + target + "'!"); }
- else alert("Already in '" + target + "'!");
- }
- closeSongMenu();
-});
-document.getElementById("menuDelVibeBtn").addEventListener("click", function() { if (menuContext) { var s = menuContext.song, pl = menuContext.pl; closeSongMenu(); deleteFromVibeOnly(s, pl); } });
-document.getElementById("menuDelRepoBtn").addEventListener("click", function() { if (menuContext) deleteFromGitHubRepo(menuContext.song); });
-document.getElementById("restoreSelectedBtn").addEventListener("click", restoreSelectedHiddenSongs);
-
-document.getElementById("quickMediaInput").addEventListener("change", function(e) {
- if (e.target.files && e.target.files.length) { playTempMediaFile(e.target.files[0]); e.target.value = ""; }
-});
-document.getElementById("logoTapBtn").addEventListener("click", function() { document.getElementById("logoUpload").click(); });
-document.getElementById("logoUpload").addEventListener("change", handleLogoUpload);
-document.getElementById("globalSearch").addEventListener("input", function() {
- document.getElementById("clearSearchBtn").style.display = this.value.length ? "block" : "none";
- if (activeTab !== "search") switchTab("search"); else renderSearch();
-});
-document.getElementById("clearSearchBtn").addEventListener("click", function() { document.getElementById("globalSearch").value = ""; this.style.display = "none"; renderSearch(); });
-document.querySelectorAll(".nav-item").forEach(function(btn) { btn.addEventListener("click", function() { switchTab(btn.getAttribute("data-tab")); }); });
-
-document.getElementById("shufBtn").addEventListener("click", function() {
- isShuffle = !isShuffle;
- this.classList.toggle("active", isShuffle);
- if (isShuffle) {
- rebuildShuffleQueue(playingPl, curSongId);
- } else {
- shuffleQueue = [];
- }
-});
-document.getElementById("prevBtn").addEventListener("click", prevSong);
-document.getElementById("playBtn").addEventListener("click", togglePlay);
-document.getElementById("nextBtn").addEventListener("click", nextSong);
-document.getElementById("repBtn").addEventListener("click", function() { repeatMode = (repeatMode + 1) % 3; this.innerText = repeatMode === 2 ? "🔂" : "🔁"; this.classList.toggle("active", repeatMode > 0); });
-document.getElementById("fileInput").addEventListener("change", loadLocalFiles);
-document.getElementById("unlockPinBtn").addEventListener("click", unlockTokenPin);
-document.getElementById("savePinTokenBtn").addEventListener("click", saveTokenAndPin);
-document.getElementById("refreshReposBtn").addEventListener("click", function() { fetchUserRepos(false); });
-document.getElementById("createRepoBtn").addEventListener("click", createNewGitHubRepo);
-document.getElementById("ghUploadBtn").addEventListener("click", uploadToGitHub);
-document.getElementById("ghSyncBtn").addEventListener("click", function() { syncSelectedRepos(false, false); });
-document.getElementById("saveCloudBtn").addEventListener("click", saveCloudSong);
-document.getElementById("makePlBtn").addEventListener("click", makePlaylist);
-
-/* Mini Player Clicks */
-document.getElementById("miniBar").addEventListener("click", function() { switchTab("home"); });
-document.getElementById("miniPrevBtn").addEventListener("click", function(e) { e.stopPropagation(); prevSong(); });
-document.getElementById("miniPlayBtn").addEventListener("click", function(e) { e.stopPropagation(); togglePlay(); });
-document.getElementById("miniNextBtn").addEventListener("click", function(e) { e.stopPropagation(); nextSong(); });
-
-seekBar.oninput = function() {
- if (activeMedia.duration) {
- activeMedia.currentTime = (seekBar.value / 100) * activeMedia.duration;
- updateMediaPositionState();
- }
-};
-
-setupLogo(); initSavedData(); initDatabase(); mergeAndDraw(); fetchUserRepos(true); setupFileLaunchHandler();
+  /* ================= STATE & CONFIG ================= */
+  const DEFAULT_USER = "Bala11krishna";
+  const DEFAULT_REPOS = ["My-songs"];
+  let ghToken = localStorage.getItem("vibe_gh_token") || "";
+  let ghUser = localStorage.getItem("vibe_gh_user") || DEFAULT_USER;
+  let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS));
+
+  let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
+  let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
+  let activeRepoFilter = "ALL";
+  let activePlaylistFilter = null;
+
+  let currentIndex = -1;
+  let isVideoMode = false;
+  let isShuffle = false;
+  let isRepeat = false;
+  let playbackSpeed = 1.0;
+  let audioBoostLevel = 1.0; // 1.0, 1.5, 2.0
+  let videoLocked = false;
+  let videoFitMode = "contain"; // contain -> cover -> fill
+  let lyricsVisible = false;
+  let parsedLyrics = []; // [{time, text}]
+  let subtitleCues = []; // [{start, end, text}]
+  let sleepEndTime = 0;
+  let sleepInterval = null;
+  let lastTrackHue = -1;
+
+  const audioEl = document.getElementById("audioPlayer");
+  const videoEl = document.getElementById("videoPlayer");
+  let activeMedia = audioEl;
+
+  /* Web Audio API for 200% Audio Boost */
+  let audioCtx = null, gainNode = null, audioSourceConnected = false, videoSourceConnected = false;
+  function ensureAudioBoost(mediaElement) {
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = audioBoostLevel;
+        gainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (mediaElement === audioEl && !audioSourceConnected) {
+        audioCtx.createMediaElementSource(audioEl).connect(gainNode);
+        audioSourceConnected = true;
+      } else if (mediaElement === videoEl && !videoSourceConnected) {
+        audioCtx.createMediaElementSource(videoEl).connect(gainNode);
+        videoSourceConnected = true;
+      }
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  /* ================= 19. INFINITE DYNAMIC COLOR PER SONG ================= */
+  function applyDynamicSongColor(seedText) {
+    // Golden-angle + string hash generates unlimited distinct vibrant colors for every song
+    let hash = 0;
+    for (let i = 0; i < seedText.length; i++) {
+      hash = seedText.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    let hue = Math.abs(hash * 137.508) % 360;
+    if (lastTrackHue >= 0 && Math.abs(hue - lastTrackHue) < 28) {
+      hue = (hue + 73) % 360;
+    }
+    lastTrackHue = hue;
+    const sat = 88;
+    const light = 56;
+    const accent = `hsl(${hue.toFixed(1)}, ${sat}%, ${light}%)`;
+    const soft = `hsla(${hue.toFixed(1)}, ${sat}%, ${light}%, 0.15)`;
+    const glow = `hsla(${hue.toFixed(1)}, ${sat}%, ${light}%, 0.38)`;
+    const bgTint = `hsl(${hue.toFixed(1)}, 28%, 5%)`;
+
+    const root = document.documentElement;
+    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--accent-soft", soft);
+    root.style.setProperty("--accent-glow", glow);
+    root.style.setProperty("--bg", bgTint);
+  }
+
+  /* ================= NAVIGATION & MODALS ================= */
+  function switchTab(tab) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+    document.getElementById("view-" + tab).classList.add("active");
+    document.getElementById("nav-" + tab).classList.add("active");
+    if (tab === "library") {
+      renderPlaylists();
+      refreshRepoStats(false);
+    }
+    if (tab === "add") populateUploadRepoSelect();
+    checkMiniPipVisibility();
+  }
+  function openModal(id) {
+    if (id === "settingsModal") {
+      document.getElementById("ghTokenInput").value = ghToken;
+      document.getElementById("ghUserInput").value = ghUser;
+      document.getElementById("ghReposInput").value = ghRepos.join(", ");
+    }
+    document.getElementById(id).classList.add("open");
+  }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  /* ================= GITHUB SYNC, STORAGE METER & SONG COUNT ================= */
+  async function syncAllRepositories() {
+    const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
+    let fetched = [];
+    let repoStats = {};
+
+    for (const repo of ghRepos) {
+      try {
+        // Fetch Repo Size & Info
+        const metaRes = await fetch(`https://api.github.com/repos/${ghUser}/${repo}`, { headers });
+        const metaJson = metaRes.ok ? await metaRes.json() : {};
+        const sizeKB = metaJson.size || 0;
+
+        // Fetch Contents
+        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/`, { headers });
+        if (!res.ok) continue;
+        const files = await res.json();
+        let count = 0;
+        let indexOrder = 0;
+
+        for (const f of files) {
+          if (f.type === "file" && /\.(mp3|m4a|wav|ogg|aac|flac|mp4|mkv|webm)$/i.test(f.name)) {
+            count++;
+            indexOrder++;
+            const rawUrl = f.download_url;
+            const cdnUrl = f.size < 20 * 1024 * 1024
+              ? `https://cdn.jsdelivr.net/gh/${ghUser}/${repo}@main/${encodeURIComponent(f.name)}`
+              : rawUrl;
+            const cleanName = f.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+            fetched.push({
+              id: `${repo}/${f.name}`,
+              name: cleanName,
+              fileName: f.name,
+              repo: repo,
+              url: cdnUrl,
+              rawUrl: rawUrl,
+              sha: f.sha,
+              size: f.size || 0,
+              addedAt: indexOrder,
+              isVideo: /\.(mp4|mkv|webm)$/i.test(f.name)
+            });
+          }
+        }
+        repoStats[repo] = { sizeMB: (sizeKB / 1024).toFixed(1), count };
+      } catch (e) {}
+    }
+
+    if (fetched.length > 0) {
+      allSongs = fetched;
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs));
+    }
+    localStorage.setItem("vibe_repo_stats", JSON.stringify(repoStats));
+    renderRepoChips();
+    renderSongList();
+    refreshRepoStats(false);
+  }
+
+  function renderRepoChips() {
+    const row = document.getElementById("repoFilterChips");
+    const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
+    let html = `<div class="chip ${activeRepoFilter === 'ALL' && !activePlaylistFilter ? 'active' : ''}" onclick="setRepoFilter('ALL')">All (${allSongs.length})</div>`;
+    for (const r of ghRepos) {
+      const cnt = repoStats[r]?.count ?? allSongs.filter(s => s.repo === r).length;
+      html += `<div class="chip ${activeRepoFilter === r ? 'active' : ''}" onclick="setRepoFilter('${r}')">${r} (${cnt})</div>`;
+    }
+    html += `<div class="chip ${activePlaylistFilter === 'Favorites' ? 'active' : ''}" onclick="setPlaylistFilter('Favorites')">❤️ Favorites (${(playlists.Favorites || []).length})</div>`;
+    row.innerHTML = html;
+    document.getElementById("totalCountBadge").textContent = `${allSongs.length} Songs`;
+  }
+
+  function setRepoFilter(repo) {
+    activeRepoFilter = repo;
+    activePlaylistFilter = null;
+    document.getElementById("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
+    renderRepoChips();
+    renderSongList();
+  }
+
+  function setPlaylistFilter(plName) {
+    activePlaylistFilter = plName;
+    activeRepoFilter = "ALL";
+    document.getElementById("listHeaderTitle").textContent = `Playlist: ${plName}`;
+    renderRepoChips();
+    renderSongList();
+  }
+
+  async function refreshRepoStats(forceFetch) {
+    if (forceFetch) await syncAllRepositories();
+    const container = document.getElementById("repoStatsContainer");
+    const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
+    container.innerHTML = ghRepos.map(r => {
+      const st = repoStats[r] || { sizeMB: "0.0", count: allSongs.filter(s => s.repo === r).length };
+      const used = parseFloat(st.sizeMB);
+      const pct = Math.min(100, (used / 1000) * 100).toFixed(1);
+      const freeMB = Math.max(0, 1000 - used).toFixed(1);
+      return `
+        <div style="background:var(--bg);padding:10px;border-radius:12px;border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+            <span>📁 ${r}</span>
+            <span style="color:var(--accent);">${st.count} Songs</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+            Used: <b>${used} MB</b> / 1000 MB &nbsp;|&nbsp; Balance: <b>${freeMB} MB</b>
+          </div>
+          <div class="meter-bar"><div class="meter-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* ================= 4. SORT & FILTER ================= */
+  function getFilteredSortedSongs() {
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    const sortBy = document.getElementById("sortSelect").value;
+    let list = [...allSongs];
+
+    if (activePlaylistFilter) {
+      const ids = new Set(playlists[activePlaylistFilter] || []);
+      list = list.filter(s => ids.has(s.id));
+    } else if (activeRepoFilter !== "ALL") {
+      list = list.filter(s => s.repo === activeRepoFilter);
+    }
+
+    if (q) {
+      list = list.filter(s => s.name.toLowerCase().includes(q) || s.repo.toLowerCase().includes(q));
+    }
+
+    if (sortBy === "az") list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sortBy === "za") list.sort((a, b) => b.name.localeCompare(a.name));
+    else if (sortBy === "newest") list.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    else if (sortBy === "oldest") list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+
+    return list;
+  }
+
+  function renderSongList() {
+    const list = getFilteredSortedSongs();
+    const container = document.getElementById("songList");
+    const currentSong = allSongs[currentIndex];
+    const favs = new Set(playlists.Favorites || []);
+
+    if (list.length === 0) {
+      container.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">No songs found</div>`;
+      return;
+    }
+
+    container.innerHTML = list.map((song, idx) => {
+      const isPlaying = currentSong && currentSong.id === song.id;
+      const isFav = favs.has(song.id);
+      return `
+        <div class="song-item ${isPlaying ? 'playing' : ''}" onclick="playSongById('${song.id.replace(/'/g, "\\'")}')">
+          <div class="song-info">
+            <div class="song-name">${idx + 1}. ${song.name}</div>
+            <div class="song-sub">${song.isVideo ? '🎬 Video' : '🎵 Audio'} • ${song.repo}</div>
+          </div>
+          <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${song.id.replace(/'/g, "\\'")}')">${isFav ? '❤️' : '🤍'}</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* ================= CORE PLAYBACK & RESUME LAST POSITION ================= */
+  function playSongById(id) {
+    const idx = allSongs.findIndex(s => s.id === id);
+    if (idx !== -1) playAtIndex(idx);
+  }
+
+  async function playAtIndex(idx, startTimeSec = 0) {
+    if (idx < 0 || idx >= allSongs.length) return;
+    currentIndex = idx;
+    const song = allSongs[idx];
+
+    applyDynamicSongColor(song.name + song.id);
+    document.getElementById("songTitle").textContent = song.name;
+    document.getElementById("songSub").textContent = `${song.isVideo ? 'Video' : 'Audio'} • ${song.repo}`;
+
+    // Check Offline Cache first
+    let playUrl = song.url;
+    try {
+      const cache = await caches.open("vibe-offline-v1");
+      const cachedResp = await cache.match(song.url);
+      if (cachedResp) {
+        const blob = await cachedResp.blob();
+        playUrl = URL.createObjectURL(blob);
+      }
+    } catch (e) {}
+
+    setupMediaMode(song.isVideo, playUrl, song.name, startTimeSec);
+    renderSongList();
+    fetchAutoLyrics(song.name);
+  }
+
+  function setupMediaMode(isVideo, url, title, startTimeSec = 0) {
+    audioEl.pause();
+    videoEl.pause();
+    isVideoMode = isVideo;
+
+    const disc = document.getElementById("discVisual");
+    const vBox = document.getElementById("videoBox");
+
+    if (isVideo) {
+      disc.style.display = "none";
+      vBox.style.display = "block";
+      activeMedia = videoEl;
+    } else {
+      vBox.style.display = "none";
+      disc.style.display = lyricsVisible ? "none" : "flex";
+      activeMedia = audioEl;
+    }
+
+    activeMedia.src = url;
+    activeMedia.playbackRate = playbackSpeed;
+    ensureAudioBoost(activeMedia);
+
+    activeMedia.onloadedmetadata = () => {
+      if (startTimeSec > 0 && startTimeSec < activeMedia.duration - 2) {
+        activeMedia.currentTime = startTimeSec;
+      }
+      updateTimeUI();
+    };
+
+    activeMedia.play().then(() => {
+      setPlayIcons(true);
+    }).catch(() => setPlayIcons(false));
+  }
+
+  /* Native Android External Stream Hook (kept 100% intact for Open With) */
+  window.playExternalStream = function(streamUrl, fileName, mimeType) {
+    const isVid = (mimeType && mimeType.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi)$/i.test(fileName);
+    const cleanTitle = fileName.replace(/\.[^/.]+$/, "");
+    applyDynamicSongColor(cleanTitle + Date.now());
+    document.getElementById("songTitle").textContent = cleanTitle;
+    document.getElementById("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
+    setupMediaMode(isVid, streamUrl, cleanTitle, 0);
+    if (!isVid) fetchAutoLyrics(cleanTitle);
+  };
+
+  function togglePlay() {
+    if (!activeMedia.src) {
+      if (allSongs.length > 0) playAtIndex(0);
+      return;
+    }
+    if (activeMedia.paused) {
+      ensureAudioBoost(activeMedia);
+      activeMedia.play();
+      setPlayIcons(true);
+    } else {
+      activeMedia.pause();
+      setPlayIcons(false);
+    }
+  }
+
+  function setPlayIcons(playing) {
+    document.getElementById("playBtn").textContent = playing ? "⏸" : "▶";
+    document.getElementById("discVisual").classList.toggle("playing", playing);
+  }
+
+  function nextSong() {
+    if (allSongs.length === 0) return;
+    const nextIdx = isShuffle
+      ? Math.floor(Math.random() * allSongs.length)
+      : (currentIndex + 1) % allSongs.length;
+    playAtIndex(nextIdx);
+  }
+
+  function prevSong() {
+    if (allSongs.length === 0) return;
+    if (activeMedia.currentTime > 4) {
+      activeMedia.currentTime = 0;
+      return;
+    }
+    const prevIdx = (currentIndex - 1 + allSongs.length) % allSongs.length;
+    playAtIndex(prevIdx);
+  }
+
+  function toggleShuffle() {
+    isShuffle = !isShuffle;
+    document.getElementById("shuffleBtn").classList.toggle("active", isShuffle);
+    showToast(isShuffle ? "Shuffle ON" : "Shuffle OFF");
+  }
+
+  function toggleRepeat() {
+    isRepeat = !isRepeat;
+    document.getElementById("repeatBtn").classList.toggle("active", isRepeat);
+    showToast(isRepeat ? "Repeat One ON" : "Repeat OFF");
+  }
+
+  function seekMedia(pct) {
+    if (activeMedia.duration) {
+      activeMedia.currentTime = (pct / 100) * activeMedia.duration;
+    }
+  }
+
+  function formatTime(sec) {
+    if (!sec || isNaN(sec)) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function updateTimeUI() {
+    const cur = activeMedia.currentTime || 0;
+    const dur = activeMedia.duration || 0;
+    document.getElementById("curTime").textContent = formatTime(cur);
+    document.getElementById("durTime").textContent = formatTime(dur);
+    if (dur > 0) document.getElementById("seekBar").value = (cur / dur) * 100;
+
+    // Sync Lyrics highlight
+    if (parsedLyrics.length > 0) {
+      let activeIdx = -1;
+      for (let i = 0; i < parsedLyrics.length; i++) {
+        if (cur >= parsedLyrics[i].time) activeIdx = i;
+        else break;
+      }
+      document.querySelectorAll(".lyric-line").forEach((el, idx) => {
+        const isAct = idx === activeIdx;
+        if (isAct && !el.classList.contains("active")) {
+          el.classList.add("active");
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else if (!isAct) {
+          el.classList.remove("active");
+        }
+      });
+    }
+
+    // Sync External Subtitles (.srt/.vtt) for BOTH Audio & Video
+    if (subtitleCues.length > 0) {
+      const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
+      const txt = cue ? cue.text : "";
+      document.getElementById("videoSubText").textContent = isVideoMode ? txt : "";
+      document.getElementById("audioSubText").textContent = !isVideoMode ? txt : "";
+    }
+
+    // 9. Save Resume Position every 3 seconds
+    if (currentIndex >= 0 && Math.floor(cur) % 3 === 0 && cur > 2) {
+      localStorage.setItem("vibe_resume_state", JSON.stringify({
+        id: allSongs[currentIndex].id,
+        time: cur
+      }));
+    }
+  }
+
+  [audioEl, videoEl].forEach(el => {
+    el.addEventListener("timeupdate", updateTimeUI);
+    el.addEventListener("ended", () => {
+      if (isRepeat) {
+        el.currentTime = 0;
+        el.play();
+      } else {
+        nextSong();
+      }
+    });
+  });
+
+  /* ================= 3 & 13. AUTO SYNCED LYRICS & IMMERSIVE MODE ================= */
+  function toggleLyricsView() {
+    lyricsVisible = !lyricsVisible;
+    document.getElementById("lyricsToggleBtn").classList.toggle("on", lyricsVisible);
+    const lBox = document.getElementById("lyricsBox");
+    const disc = document.getElementById("discVisual");
+    if (lyricsVisible) {
+      lBox.style.display = "block";
+      disc.style.display = "none";
+    } else {
+      lBox.classList.remove("immersive");
+      lBox.style.display = "none";
+      if (!isVideoMode) disc.style.display = "flex";
+    }
+  }
+
+  function toggleImmersiveLyrics() {
+    const lBox = document.getElementById("lyricsBox");
+    if (!lyricsVisible) toggleLyricsView();
+    lBox.classList.toggle("immersive");
+  }
+
+  async function fetchAutoLyrics(rawTitle) {
+    const lBox = document.getElementById("lyricsBox");
+    parsedLyrics = [];
+    const cleanQuery = rawTitle
+      .replace(/\(.*?\)|\[.*?\]|320kbps|128kbps|mp3|song|full video| lyrical|official/gi, "")
+      .replace(/[-_]+/g, " ")
+      .trim();
+
+    lBox.innerHTML = `<div style="color:var(--muted);padding-top:40px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
+
+    // Check Local Cache
+    const cacheKey = "vibe_lyr_" + cleanQuery.toLowerCase();
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      renderLyricsContent(JSON.parse(cached), cleanQuery);
+      return;
+    }
+
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanQuery)}`);
+      const results = await res.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const best = results.find(r => r.syncedLyrics) || results[0];
+        localStorage.setItem(cacheKey, JSON.stringify(best));
+        renderLyricsContent(best, cleanQuery);
+      } else {
+        lBox.innerHTML = `
+          <div style="padding-top:35px;color:var(--muted);font-size:13px;">
+            Lyrics not found for "${cleanQuery}"<br/>
+            <button class="tool-chip on" style="margin-top:10px;" onclick="manualSearchLyrics()">🔍 Search Manually</button>
+          </div>`;
+      }
+    } catch (e) {
+      lBox.innerHTML = `<div style="padding-top:40px;color:var(--muted);">Offline — unable to fetch lyrics</div>`;
+    }
+  }
+
+  function renderLyricsContent(data, query) {
+    const lBox = document.getElementById("lyricsBox");
+    if (data.syncedLyrics) {
+      parsedLyrics = data.syncedLyrics.split("\n").map(line => {
+        const m = line.match(/\[(\d+):(\d+\.\d+)\](.*)/);
+        if (!m) return null;
+        return { time: parseInt(m[1]) * 60 + parseFloat(m[2]), text: m[3].trim() };
+      }).filter(Boolean);
+
+      lBox.innerHTML = parsedLyrics.map((l, i) =>
+        `<div class="lyric-line" onclick="activeMedia.currentTime=${l.time}">${l.text || "♪"}</div>`
+      ).join("") + `<div style="margin-top:14px;"><button class="tool-chip" onclick="manualSearchLyrics()">Wrong lyrics? Search</button></div>`;
+    } else if (data.plainLyrics) {
+      lBox.innerHTML = `<div style="white-space:pre-line;font-size:14px;line-height:1.65;color:var(--text);">${data.plainLyrics}</div>`;
+    }
+  }
+
+  function manualSearchLyrics() {
+    const q = prompt("Enter exact song or movie name:");
+    if (q && q.trim()) fetchAutoLyrics(q.trim());
+  }
+
+  /* ================= 5. SLEEP TIMER ================= */
+  function setSleepTimer(minutes) {
+    clearInterval(sleepInterval);
+    closeModal("sleepModal");
+    if (minutes <= 0) {
+      sleepEndTime = 0;
+      document.getElementById("sleepCountdownLabel").textContent = "";
+      document.getElementById("sleepTopBtn").classList.remove("active");
+      showToast("Sleep Timer Off");
+      return;
+    }
+    sleepEndTime = Date.now() + minutes * 60 * 1000;
+    document.getElementById("sleepTopBtn").classList.add("active");
+    showToast(`Sleep Timer: ${minutes} min`);
+    sleepInterval = setInterval(() => {
+      const rem = sleepEndTime - Date.now();
+      if (rem <= 0) {
+        clearInterval(sleepInterval);
+        activeMedia.pause();
+        setPlayIcons(false);
+        document.getElementById("sleepCountdownLabel").textContent = "";
+        document.getElementById("sleepTopBtn").classList.remove("active");
+        showToast("😴 Sleep Timer stopped playback");
+      } else {
+        const m = Math.floor(rem / 60000);
+        const s = Math.floor((rem % 60000) / 1000);
+        document.getElementById("sleepCountdownLabel").textContent = `⏱️ ${m}:${s < 10 ? '0' : ''}${s}`;
+      }
+    }, 1000);
+  }
+
+  /* ================= 6. PLAYBACK SPEED & 200% AUDIO BOOST ================= */
+  function cyclePlaybackSpeed() {
+    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+    const next = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.length];
+    playbackSpeed = next;
+    activeMedia.playbackRate = playbackSpeed;
+    const btn = document.getElementById("speedBtn");
+    btn.textContent = `⚡ ${playbackSpeed}x`;
+    btn.classList.toggle("on", playbackSpeed !== 1.0);
+  }
+
+  function cycleAudioBoost() {
+    const levels = [1.0, 1.5, 2.0];
+    audioBoostLevel = levels[(levels.indexOf(audioBoostLevel) + 1) % levels.length];
+    ensureAudioBoost(activeMedia);
+    if (gainNode) gainNode.gain.value = audioBoostLevel;
+    const btn = document.getElementById("boostBtn");
+    btn.textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`;
+    btn.classList.toggle("on", audioBoostLevel > 1.0);
+    showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
+  }
+
+  /* ================= 10, 15, 17, 18. VIDEO GESTURES, LOCK, FIT/ZOOM, FULLSCREEN & SYSTEM PiP ================= */
+  let lastTapTime = 0;
+  document.getElementById("videoBox").addEventListener("click", (e) => {
+    if (e.target.closest(".video-overlay-bar")) return;
+    if (videoLocked) {
+      showGestureFlash("🔒 Screen Locked");
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTapTime < 300) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const tapX = e.clientX - rect.left;
+      if (tapX > rect.width / 2) {
+        videoEl.currentTime = Math.min(videoEl.duration || 0, videoEl.currentTime + 10);
+        showGestureFlash("⏩ +10s");
+      } else {
+        videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+        showGestureFlash("⏪ -10s");
+      }
+    }
+    lastTapTime = now;
+  });
+
+  function showGestureFlash(text) {
+    const f = document.getElementById("gestureFlash");
+    f.textContent = text;
+    f.classList.add("show");
+    clearTimeout(f._t);
+    f._t = setTimeout(() => f.classList.remove("show"), 650);
+  }
+
+  function toggleVideoLock() {
+    videoLocked = !videoLocked;
+    const btn = document.getElementById("vLockBtn");
+    btn.textContent = videoLocked ? "🔒 Unlock" : "🔓 Lock";
+    videoEl.controls = !videoLocked;
+    showToast(videoLocked ? "Touch Locked" : "Touch Unlocked");
+  }
+
+  function cycleVideoFit() {
+    if (videoLocked) return;
+    const modes = ["contain", "cover", "fill"];
+    const labels = { contain: "Fit", cover: "Zoom", fill: "Stretch" };
+    videoFitMode = modes[(modes.indexOf(videoFitMode) + 1) % modes.length];
+    videoEl.style.objectFit = videoFitMode;
+    document.getElementById("vFitBtn").textContent = labels[videoFitMode];
+  }
+
+  async function toggleVideoFullscreen() {
+    if (videoLocked) return;
+    const vBox = document.getElementById("videoBox");
+    const entering = !vBox.classList.contains("fullscreen-mode");
+    vBox.classList.toggle("fullscreen-mode", entering);
+    document.getElementById("vFullBtn").textContent = entering ? "✕ Exit" : "⛶ Full";
+    try {
+      if (entering) {
+        if (vBox.requestFullscreen) await vBox.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
+      } else {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      }
+    } catch (e) {}
+  }
+
+  /* 18. Trigger Native Android Floating PiP Window when switching apps */
+  function triggerSystemPiP() {
+    if (window.AndroidVibe && typeof window.AndroidVibe.enterPiP === "function") {
+      window.AndroidVibe.enterPiP();
+    } else if (document.pictureInPictureEnabled && videoEl.readyState >= 1) {
+      videoEl.requestPictureInPicture().catch(() => {});
+    }
+  }
+
+  /* 11. In-App Mini Floating Video on Scroll */
+  function checkMiniPipVisibility() {
+    const miniBox = document.getElementById("miniPipBox");
+    const vBox = document.getElementById("videoBox");
+    if (!isVideoMode || videoEl.paused || vBox.classList.contains("fullscreen-mode")) {
+      miniBox.style.display = "none";
+      return;
+    }
+    const scrolledDown = window.scrollY > 260 || !document.getElementById("view-home").classList.contains("active");
+    miniBox.style.display = scrolledDown ? "block" : "none";
+    if (scrolledDown && !document.getElementById("miniPipSlot").contains(videoEl)) {
+      document.getElementById("miniPipSlot").appendChild(videoEl);
+    } else if (!scrolledDown && !vBox.contains(videoEl)) {
+      vBox.prepend(videoEl);
+    }
+  }
+  window.addEventListener("scroll", checkMiniPipVisibility);
+  function closeMiniPip() {
+    videoEl.pause();
+    setPlayIcons(false);
+    document.getElementById("miniPipBox").style.display = "none";
+  }
+
+  /* ================= 16. EXTERNAL SUBTITLES (.SRT / .VTT FOR AUDIO & VIDEO) ================= */
+  function handleSubtitleUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      subtitleCues = parseSrtOrVtt(reader.result);
+      showToast(`Loaded ${subtitleCues.length} subtitle lines`);
+    };
+    reader.readAsText(file);
+  }
+
+  function parseSrtOrVtt(raw) {
+    const blocks = raw.replace(/\r/g, "").split("\n\n");
+    const cues = [];
+    for (const b of blocks) {
+      const lines = b.split("\n").filter(Boolean);
+      const timeLine = lines.find(l => l.includes("-->"));
+      if (!timeLine) continue;
+      const [startStr, endStr] = timeLine.split("-->").map(s => s.trim());
+      const start = timestampToSec(startStr);
+      const end = timestampToSec(endStr);
+      const text = lines.slice(lines.indexOf(timeLine) + 1).join(" ").replace(/<[^>]+>/g, "");
+      if (!isNaN(start) && !isNaN(end)) cues.push({ start, end, text });
+    }
+    return cues;
+  }
+
+  function timestampToSec(ts) {
+    const clean = ts.replace(",", ".");
+    const parts = clean.split(":").map(Number);
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return 0;
+  }
+
+  /* ================= 14. BATCH MULTI-FILE GITHUB UPLOAD ================= */
+  function populateUploadRepoSelect() {
+    const sel = document.getElementById("uploadRepoSelect");
+    sel.innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
+  }
+
+  async function startBatchGitHubUpload() {
+    const files = document.getElementById("batchAudioInput").files;
+    const repo = document.getElementById("uploadRepoSelect").value;
+    const status = document.getElementById("uploadStatusText");
+    if (!ghToken) {
+      showToast("Set GitHub Token in ⋮ Settings first!");
+      openModal("settingsModal");
+      return;
+    }
+    if (!files || files.length === 0) {
+      showToast("Select at least 1 file");
+      return;
+    }
+
+    const btn = document.getElementById("batchUploadBtn");
+    btn.disabled = true;
+    let successCount = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      status.textContent = `Uploading (${i + 1}/${files.length}): ${file.name}...`;
+      try {
+        const base64 = await fileToBase64(file);
+        const safePath = encodeURIComponent(file.name);
+        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/${safePath}`, {
+          method: "PUT",
+          headers: {
+            Authorization: `token ${ghToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: `Add ${file.name} via VIBE`,
+            content: base64
+          })
+        });
+        if (res.ok) successCount++;
+      } catch (e) {}
+    }
+
+    btn.disabled = false;
+    status.textContent = `✅ Uploaded ${successCount} of ${files.length} files to ${repo}!`;
+    showToast(`Uploaded ${successCount} files`);
+    await syncAllRepositories();
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadLocalFiles(event) {
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) return;
+    files.forEach((f, i) => {
+      const objUrl = URL.createObjectURL(f);
+      const isVid = f.type.startsWith("video/") || /\.(mp4|mkv|webm)$/i.test(f.name);
+      allSongs.unshift({
+        id: `local_${Date.now()}_${i}`,
+        name: f.name.replace(/\.[^/.]+$/, ""),
+        fileName: f.name,
+        repo: "Local Phone",
+        url: objUrl,
+        addedAt: Date.now() + i,
+        isVideo: isVid
+      });
+    });
+    renderRepoChips();
+    renderSongList();
+    playAtIndex(0);
+    switchTab("home");
+  }
+
+  /* ================= 12. PLAYLISTS & AUTO-DOWNLOAD OFFLINE ================= */
+  function toggleFavorite(songId) {
+    playlists.Favorites = playlists.Favorites || [];
+    const idx = playlists.Favorites.indexOf(songId);
+    if (idx === -1) {
+      playlists.Favorites.push(songId);
+      showToast("Added to ❤️ Favorites");
+    } else {
+      playlists.Favorites.splice(idx, 1);
+      showToast("Removed from Favorites");
+    }
+    localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+    renderRepoChips();
+    renderSongList();
+  }
+
+  function createNewPlaylist() {
+    const name = prompt("New Playlist Name:");
+    if (!name || !name.trim()) return;
+    playlists[name.trim()] = [];
+    localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+    renderPlaylists();
+  }
+
+  function renderPlaylists() {
+    const box = document.getElementById("playlistContainer");
+    box.innerHTML = Object.keys(playlists).map(name => {
+      const count = (playlists[name] || []).length;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
+          <div onclick="setPlaylistFilter('${name}');switchTab('home')" style="cursor:pointer;">
+            <div style="font-weight:700;font-size:14px;">🎵 ${name}</div>
+            <div style="font-size:11px;color:var(--muted);">${count} songs</div>
+          </div>
+          <button class="tool-chip on" onclick="downloadPlaylistOffline('${name}')">⬇️ Offline All</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function downloadPlaylistOffline(plName) {
+    const ids = new Set(playlists[plName] || []);
+    const targets = allSongs.filter(s => ids.has(s.id));
+    if (targets.length === 0) {
+      showToast("Playlist is empty");
+      return;
+    }
+    showToast(`Caching ${targets.length} songs offline...`);
+    const cache = await caches.open("vibe-offline-v1");
+    let done = 0;
+    for (const s of targets) {
+      try {
+        await cache.add(s.url);
+        done++;
+      } catch (e) {}
+    }
+    showToast(`✅ ${done}/${targets.length} songs saved offline!`);
+  }
+
+  /* ================= 8. SMART DUPLICATE DETECTOR ================= */
+  function scanDuplicates() {
+    const seen = new Map();
+    const dupes = [];
+    for (const s of allSongs) {
+      const key = s.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (seen.has(key)) {
+        dupes.push({ original: seen.get(key), duplicate: s });
+      } else {
+        seen.set(key, s);
+      }
+    }
+    const box = document.getElementById("duplicateResults");
+    if (dupes.length === 0) {
+      box.innerHTML = `<div style="color:var(--accent);font-size:13px;">✅ No duplicate songs found!</div>`;
+      return;
+    }
+    box.innerHTML = dupes.map(d => `
+      <div style="background:var(--bg);padding:9px;border-radius:10px;border:1px solid var(--border);margin-top:6px;font-size:12px;">
+        <b>${d.duplicate.name}</b><br/>
+        <span style="color:var(--muted);">Found in <b>${d.original.repo}</b> & <b>${d.duplicate.repo}</b></span>
+      </div>
+    `).join("");
+  }
+
+  /* ================= SETTINGS & REPO CREATION ================= */
+  function saveGitHubConfig() {
+    ghToken = document.getElementById("ghTokenInput").value.trim();
+    ghUser = document.getElementById("ghUserInput").value.trim() || DEFAULT_USER;
+    ghRepos = document.getElementById("ghReposInput").value.split(",").map(s => s.trim()).filter(Boolean);
+    localStorage.setItem("vibe_gh_token", ghToken);
+    localStorage.setItem("vibe_gh_user", ghUser);
+    localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+    closeModal("settingsModal");
+    showToast("Syncing repositories...");
+    syncAllRepositories();
+  }
+
+  async function createGitHubRepo() {
+    const name = document.getElementById("newRepoNameInput").value.trim();
+    if (!ghToken || !name) {
+      showToast("Enter Token & Repo Name");
+      return;
+    }
+    const res = await fetch("https://api.github.com/user/repos", {
+      method: "POST",
+      headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name, auto_init: true, private: false })
+    });
+    if (res.ok) {
+      ghRepos.push(name);
+      localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+      showToast(`Created repo: ${name}`);
+      syncAllRepositories();
+    } else {
+      showToast("Failed to create repo");
+    }
+  }
+
+  /* ================= BOOT & RESTORE LAST PLAYED POSITION ================= */
+  (async function init() {
+    renderRepoChips();
+    renderSongList();
+    await syncAllRepositories();
+
+    // Restore last played song & timestamp (paused, ready to resume)
+    try {
+      const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
+      if (saved && saved.id) {
+        const idx = allSongs.findIndex(s => s.id === saved.id);
+        if (idx !== -1) {
+          currentIndex = idx;
+          const song = allSongs[idx];
+          applyDynamicSongColor(song.name + song.id);
+          document.getElementById("songTitle").textContent = song.name;
+          document.getElementById("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${song.repo}`;
+          activeMedia = song.isVideo ? videoEl : audioEl;
+          activeMedia.src = song.url;
+          activeMedia.onloadedmetadata = () => {
+            if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time;
+            updateTimeUI();
+          };
+          renderSongList();
+        }
+      }
+    } catch (e) {}
+  })();
 </script>
 </body>
 </html>
