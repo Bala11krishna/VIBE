@@ -9,6 +9,9 @@
   --accent-soft: rgba(0, 230, 118, 0.14);
   --accent-glow: rgba(0, 230, 118, 0.35);
   --danger: #FF5252;
+  --pulse-scale: 1;
+  --pulse-spread: 28px;
+  --spike-angle: 0deg;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 body {
@@ -75,7 +78,7 @@ body.in-system-pip #videoPlayer { width: 100vw !important; height: 100vh !import
 }
 .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
-/* Player Card & Disc */
+/* Player Card & Reactive Spinning Disc */
 .player-card {
   margin: 8px 16px 14px; background: linear-gradient(160deg, var(--surface) 0%, #090D14 100%);
   border: 1px solid var(--border); border-radius: 22px; padding: 16px;
@@ -87,13 +90,44 @@ body.in-system-pip #videoPlayer { width: 100vw !important; height: 100vh !import
   background: #04070B; border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
 }
+.disc-wrap {
+  position: relative; width: 170px; height: 170px;
+  display: flex; align-items: center; justify-content: center;
+}
+.disc-aura {
+  position: absolute; inset: 8px; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, var(--accent-soft) 52%, transparent 74%);
+  filter: blur(10px); opacity: 0.45;
+  transform: scale(var(--pulse-scale));
+  transition: transform 0.08s linear, opacity 0.12s linear;
+  pointer-events: none;
+}
+.disc-spikes {
+  position: absolute; inset: 4px; border-radius: 50%;
+  background: repeating-conic-gradient(
+    from var(--spike-angle),
+    var(--accent) 0deg 4deg,
+    transparent 4deg 15deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  opacity: 0.25;
+  transform: scale(calc(0.95 + (var(--pulse-scale) - 1) * 0.7));
+  transition: transform 0.08s linear, opacity 0.12s linear;
+  pointer-events: none;
+}
+.disc-wrap.active-beat .disc-aura { opacity: 0.92; }
+.disc-wrap.active-beat .disc-spikes { opacity: 0.85; }
+
 .disc {
   position: relative; width: 138px; height: 138px; border-radius: 50%;
   background: conic-gradient(from 0deg, #101722, var(--accent-soft), #101722, var(--accent-soft), #101722);
-  border: 3px solid var(--accent); box-shadow: 0 0 28px var(--accent-glow);
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 var(--pulse-spread) var(--accent-glow);
   display: flex; align-items: center; justify-content: center;
   animation: spin 14s linear infinite; animation-play-state: paused;
-  transition: border-color 0.6s ease, box-shadow 0.6s ease; overflow: hidden;
+  transition: border-color 0.6s ease, box-shadow 0.1s linear; overflow: hidden;
+  z-index: 2;
 }
 .disc.playing { animation-play-state: running; }
 .disc-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: var(--bg); }
@@ -215,6 +249,12 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15p
 .repo-check-row:last-child { border-bottom: none; }
 .repo-check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 
+/* Coupled 8D Box Grid inside Settings */
+.coupled-8d-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.coupled-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.coupled-box label { font-size: 11px; color: var(--muted); font-weight: 700; display: block; }
+.coupled-box input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--accent); font-size: 14px; font-weight: 800; padding: 6px 8px; margin-top: 4px; outline: none; }
+
 /* Persistent Bottom Mini Player */
 .bottom-mini-player {
   position: fixed; bottom: 62px; left: 10px; right: 10px; z-index: 48;
@@ -254,4 +294,3 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15p
 .token-lock-box { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 10px; }
 .lyr-candidate { background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 12px; margin-top: 8px; cursor: pointer; }
 .lyr-candidate:hover { border-color: var(--accent); }
-
