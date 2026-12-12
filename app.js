@@ -200,22 +200,38 @@ async function saveSelectedReposAndSync() {
 
 
 function buildDynamicDiscSvg(accentCol = "#00e676") {
+  let dots = "";
+  const rings = [
+    { r: 58, count: 36, size: 1.6, op: 0.45 },
+    { r: 67, count: 40, size: 2.3, op: 0.65 },
+    { r: 77, count: 44, size: 3.1, op: 0.85 },
+    { r: 88, count: 48, size: 3.8, op: 0.95 },
+    { r: 99, count: 52, size: 2.5, op: 0.60 },
+    { r: 109, count: 56, size: 1.5, op: 0.35 }
+  ];
+  rings.forEach((ring, ri) => {
+    for (let i = 0; i < ring.count; i++) {
+      const ang = ((i * 360) / ring.count + ri * 4) * (Math.PI / 180);
+      const cx = (130 + ring.r * Math.cos(ang)).toFixed(1);
+      const cy = (130 + ring.r * Math.sin(ang)).toFixed(1);
+      dots += `<circle cx="${cx}" cy="${cy}" r="${ring.size}" fill="${accentCol}" opacity="${ring.op}"/>`;
+    }
+  });
+
   return "data:image/svg+xml;utf8," + encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
-  <circle cx="130" cy="130" r="76" fill="none" stroke="${accentCol}" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.65"/>
-  <circle cx="130" cy="130" r="92" fill="none" stroke="${accentCol}" stroke-width="4.5" stroke-dasharray="3.5 8" opacity="0.88"/>
-  <circle cx="130" cy="130" r="108" fill="none" stroke="${accentCol}" stroke-width="3" stroke-dasharray="2 9" opacity="0.5"/>
-  <text x="122" y="22" fill="${accentCol}" font-size="15">♪</text>
-  <text x="184" y="36" fill="${accentCol}" font-size="17">♫</text>
-  <text x="224" y="84" fill="${accentCol}" font-size="15">♪</text>
-  <text x="232" y="142" fill="${accentCol}" font-size="16">♫</text>
-  <text x="208" y="200" fill="${accentCol}" font-size="17">♪</text>
-  <text x="158" y="238" fill="${accentCol}" font-size="18">♫</text>
-  <text x="94" y="242" fill="${accentCol}" font-size="15">♪</text>
-  <text x="44" y="216" fill="${accentCol}" font-size="17">♫</text>
-  <text x="14" y="164" fill="${accentCol}" font-size="16">♪</text>
-  <text x="14" y="100" fill="${accentCol}" font-size="18">𝄞</text>
-  <text x="48" y="44" fill="${accentCol}" font-size="15">♫</text>
+  ${dots}
+  <text x="122" y="20" fill="#f5d0fe" font-size="16" font-weight="bold">♪</text>
+  <text x="184" y="34" fill="#fbcfe8" font-size="18" font-weight="bold">♫</text>
+  <text x="224" y="84" fill="#e9d5ff" font-size="16" font-weight="bold">♪</text>
+  <text x="230" y="146" fill="#fbcfe8" font-size="17" font-weight="bold">♫</text>
+  <text x="206" y="204" fill="#fde68a" font-size="18" font-weight="bold">♪</text>
+  <text x="156" y="242" fill="#fbcfe8" font-size="19" font-weight="bold">♫</text>
+  <text x="90" y="246" fill="#e9d5ff" font-size="16" font-weight="bold">♪</text>
+  <text x="38" y="218" fill="#fde68a" font-size="18" font-weight="bold">♫</text>
+  <text x="10" y="164" fill="#fbcfe8" font-size="17" font-weight="bold">♪</text>
+  <text x="10" y="98" fill="#e9d5ff" font-size="20" font-weight="bold">𝄞</text>
+  <text x="46" y="42" fill="#fbcfe8" font-size="16" font-weight="bold">♫</text>
 </svg>
 `);
 }
@@ -239,12 +255,29 @@ function applySavedLogo() {
     }
   });
 
+  if ($("discLogoImg")) {
+    $("discLogoImg").style.width = "84px";
+    $("discLogoImg").style.height = "84px";
+    $("discLogoImg").style.border = "2.5px solid #00E676";
+    $("discLogoImg").style.boxShadow = "0 0 14px rgba(0, 230, 118, 0.45)";
+  }
+
+  const spikes = document.querySelector(".disc-spikes");
+  if (spikes) spikes.style.display = "none";
+
   if ($("discSpinner")) {
+    $("discSpinner").style.width = "226px";
+    $("discSpinner").style.height = "226px";
+    $("discSpinner").style.border = "none";
+    $("discSpinner").style.boxShadow = "none";
+    $("discSpinner").style.background = "transparent";
     $("discSpinner").style.backgroundImage = `url("${dynamicDisc}")`;
     $("discSpinner").style.backgroundSize = "cover";
     $("discSpinner").style.backgroundPosition = "center";
   }
 }
+
+
 
 
  
