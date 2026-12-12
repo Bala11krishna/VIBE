@@ -23,7 +23,7 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding-bottom: 86px;
+      padding-bottom: 146px;
       transition: background 0.6s ease;
       overflow-x: hidden;
     }
@@ -38,6 +38,7 @@
     body.in-system-pip .section-head,
     body.in-system-pip .song-list,
     body.in-system-pip .bottom-nav,
+    body.in-system-pip .bottom-mini-player,
     body.in-system-pip .video-overlay-bar,
     body.in-system-pip .mini-pip {
       display: none !important;
@@ -122,7 +123,7 @@
       position: relative;
     }
     .stage {
-      position: relative; width: 100%; min-height: 215px;
+      position: relative; width: 100%; min-height: 220px;
       border-radius: 16px; overflow: hidden;
       background: #04070B; border: 1px solid var(--border);
       display: flex; align-items: center; justify-content: center;
@@ -184,7 +185,7 @@
     }
     .v-pill {
       background: rgba(0,0,0,0.72); color: #fff; border: 1px solid rgba(255,255,255,0.22);
-      padding: 5px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .v-pill:active { transform: scale(0.95); border-color: var(--accent); }
     .gesture-flash {
@@ -209,7 +210,7 @@
 
     /* Mini Floating Video */
     .mini-pip {
-      position: fixed; bottom: 82px; right: 12px; width: 176px; z-index: 80;
+      position: fixed; bottom: 140px; right: 12px; width: 176px; z-index: 80;
       background: #000; border: 2px solid var(--accent); border-radius: 12px;
       overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.8);
       display: none;
@@ -219,34 +220,91 @@
       padding: 4px 8px; font-size: 12px;
     }
 
-    /* Auto Lyrics Box, Sync Controls & Immersive Mode */
+    /* Professional Lyrics Box & Spacious Bottom Control Deck */
     #lyricsWrapper {
-      display: none; width: 100%; height: 240px; flex-direction: column;
+      display: none; width: 100%; height: 295px; flex-direction: column;
     }
     #lyricsWrapper.immersive {
       position: fixed; inset: 0; z-index: 9990; height: 100vh; width: 100vw;
       background: radial-gradient(circle at top, var(--accent-soft), #05080D 75%);
-      padding: 14px 16px 96px;
-    }
-    .lyrics-toolbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      padding: 6px 8px; background: rgba(0,0,0,0.55);
-      border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap;
+      padding: 18px 16px 150px;
     }
     #lyricsBox {
-      flex: 1; overflow-y: auto; padding: 14px 10px; text-align: center; scroll-behavior: smooth;
+      flex: 1; overflow-y: auto; padding: 16px 12px; text-align: center; scroll-behavior: smooth;
       font-size: 14px;
     }
     #lyricsBox.large-font .lyric-line { font-size: 17px; }
     #lyricsBox.large-font .lyric-line.active { font-size: 21px; }
     .lyric-line {
-      padding: 6px 8px; color: var(--muted);
+      padding: 7px 8px; color: var(--muted);
       transition: all 0.2s ease; cursor: pointer; border-radius: 8px;
     }
     .lyric-line.active {
       color: var(--accent); font-size: 17px; font-weight: 800;
       transform: scale(1.03); text-shadow: 0 0 12px var(--accent-glow);
       background: rgba(255,255,255,0.03);
+    }
+    .lyrics-deck {
+      background: rgba(10, 15, 24, 0.94);
+      border-top: 1px solid var(--border);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .lyrics-sync-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .lyrics-action-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .lyr-deck-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 4px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 36px;
+      transition: all 0.15s ease;
+    }
+    .lyr-deck-btn:active {
+      transform: scale(0.96);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .lyr-deck-btn.accent {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .lyr-deck-btn.danger {
+      color: var(--danger);
+      border-color: rgba(255,82,82,0.3);
+    }
+    .lyr-offset-pill {
+      background: var(--bg);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      min-width: 68px;
+      cursor: pointer;
     }
 
     /* Track Info & Controls */
@@ -259,7 +317,7 @@
     }
     .tool-chip {
       background: var(--surface-2); border: 1px solid var(--border);
-      color: var(--text); padding: 5px 9px; border-radius: 10px;
+      color: var(--text); padding: 6px 10px; border-radius: 10px;
       font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .tool-chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
@@ -364,13 +422,91 @@
       width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;
     }
 
+    /* Persistent Bottom Mini Player (Visible on Add/Library pages or when scrolled) */
+    .bottom-mini-player {
+      position: fixed;
+      bottom: 62px;
+      left: 10px;
+      right: 10px;
+      z-index: 48;
+      background: rgba(13, 19, 29, 0.96);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--accent);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.7), 0 0 12px var(--accent-soft);
+      border-radius: 16px;
+      padding: 8px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .bottom-mini-player.show { display: flex; }
+    .mini-track-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .mini-disc-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      object-fit: cover;
+      flex-shrink: 0;
+      animation: spin 14s linear infinite;
+      animation-play-state: paused;
+    }
+    .mini-disc-thumb.playing { animation-play-state: running; }
+    .mini-title {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-sub {
+      font-size: 10px;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .mini-btn.play {
+      background: var(--accent);
+      color: #04100A;
+      border: none;
+      font-weight: 900;
+    }
+
     /* Views & Bottom Nav */
     .view { display: none; }
     .view.active { display: block; }
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
       display: flex; justify-content: space-around;
-      background: rgba(10, 15, 24, 0.96); backdrop-filter: blur(12px);
+      background: rgba(10, 15, 24, 0.98); backdrop-filter: blur(12px);
       border-top: 1px solid var(--border); padding: 8px 4px;
     }
     .nav-item {
@@ -426,7 +562,7 @@
     .menu-option-btn.danger { color: var(--danger); border-color: rgba(255,82,82,0.3); }
 
     .toast {
-      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 135px; left: 50%; transform: translateX(-50%);
       background: #182232; color: #fff; border: 1px solid var(--accent);
       padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
       z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
@@ -462,7 +598,6 @@
     </div>
   </header>
   <input type="file" id="logoPickerInput" accept="image/*" style="display:none" onchange="changeCustomLogo(event)" />
-  <!-- Hidden Input for Per-Song Lyrics Upload (.lrc / .srt / .txt) -->
   <input type="file" id="songLyricsUploadInput" accept=".lrc,.srt,.vtt,.txt" style="display:none" onchange="handleSongLyricsGitHubUpload(event)" />
 
   <!-- HOME VIEW -->
@@ -503,24 +638,25 @@
           <div class="sub-overlay"><span class="sub-text" id="videoSubText"></span></div>
         </div>
 
-        <!-- Auto Synced Lyrics Wrapper -->
+        <!-- Professional Synced Lyrics Box + Spacious Bottom Control Deck -->
         <div id="lyricsWrapper">
-          <div class="lyrics-toolbar">
-            <div style="display:flex;align-items:center;gap:4px;">
-              <button class="v-pill" onclick="adjustLyricsOffset(-0.5)" title="Delay lyrics 0.5s">⏪ -0.5s</button>
-              <span id="lyricsOffsetBadge" style="font-size:11px;color:var(--accent);font-weight:800;min-width:34px;text-align:center;">0.0s</span>
-              <button class="v-pill" onclick="adjustLyricsOffset(0.5)" title="Advance lyrics 0.5s">⏩ +0.5s</button>
-            </div>
-            <div style="display:flex;align-items:center;gap:4px;">
-              <button class="v-pill" onclick="toggleLyricsFontSize()" title="Font Size">A+</button>
-              <button class="v-pill" onclick="copyCurrentLyrics()" title="Copy Lyrics">📋</button>
-              <button class="v-pill" onclick="triggerUploadLyricsForCurrentSong()" title="Upload .lrc to GitHub">⬆️</button>
-              <button class="v-pill" onclick="openLyricsSearchModal()" title="Search Lyrics">🔍</button>
-              <button class="v-pill" style="color:var(--danger);" onclick="hideLyricsAndShowDisc()">✕</button>
-            </div>
-          </div>
           <div id="lyricsBox">
-            <div style="color:var(--muted);font-size:13px;padding-top:30px;">Play a song to auto-load synced lyrics 🎤</div>
+            <div style="color:var(--muted);font-size:13px;padding-top:42px;">Play a song to auto-load synced lyrics 🎤</div>
+          </div>
+
+          <div class="lyrics-deck">
+            <div class="lyrics-sync-row">
+              <button class="lyr-deck-btn" onclick="adjustLyricsOffset(-0.5)">⏪ -0.5s Slow</button>
+              <div class="lyr-offset-pill" id="lyricsOffsetBadge" onclick="resetLyricsOffset()" title="Tap to reset offset">0.0s</div>
+              <button class="lyr-deck-btn" onclick="adjustLyricsOffset(0.5)">Fast +0.5s ⏩</button>
+            </div>
+            <div class="lyrics-action-row">
+              <button class="lyr-deck-btn" onclick="toggleLyricsFontSize()">🔤 Size</button>
+              <button class="lyr-deck-btn" onclick="copyCurrentLyrics()">📋 Copy</button>
+              <button class="lyr-deck-btn accent" onclick="triggerUploadLyricsForCurrentSong()">⬆️ .LRC</button>
+              <button class="lyr-deck-btn accent" onclick="openLyricsSearchModal()">🔍 Find</button>
+              <button class="lyr-deck-btn danger" onclick="hideLyricsAndShowDisc()">✕ Hide</button>
+            </div>
           </div>
         </div>
 
@@ -585,7 +721,6 @@
       <p style="font-size:12px;color:var(--muted);margin-top:4px;">Tap "Add Files" repeatedly to build a multi-song upload queue, then upload all at once.</p>
       <select class="input-field" id="uploadRepoSelect"></select>
 
-      <!-- Cumulative Multi-File Queue Picker -->
       <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple style="display:none" onchange="onBatchFilesSelected(event)" />
       <div class="file-pick-zone" onclick="document.getElementById('batchAudioInput').click()">
         <span class="pick-btn-pill">➕ Add Files</span>
@@ -647,15 +782,31 @@
     </div>
   </div>
 
+  <!-- Persistent Bottom Mini Player Bar (for Add/Upload & Library pages or scrolled Home) -->
+  <div class="bottom-mini-player" id="bottomMiniPlayer">
+    <div class="mini-track-info" onclick="switchTab('home');window.scrollTo({top:0,behavior:'smooth'});">
+      <img class="mini-disc-thumb" id="miniPlayerThumb" src="logo.png" alt="" />
+      <div style="min-width:0;flex:1;">
+        <div class="mini-title" id="miniPlayerTitle">No Song Selected</div>
+        <div class="mini-sub" id="miniPlayerSub">Tap to open player</div>
+      </div>
+    </div>
+    <div class="mini-controls">
+      <button class="mini-btn" onclick="prevSong()" title="Previous">⏮️</button>
+      <button class="mini-btn play" id="miniPlayBtn" onclick="togglePlay()" title="Play/Pause">▶</button>
+      <button class="mini-btn" onclick="nextSong()" title="Next">⏭️</button>
+    </div>
+  </div>
+
   <!-- Per-Song 3-Dots Action Sheet Modal -->
-  <div class="modal-backdrop" id="songOptionsModal" onclick="if(event.target===this)closeModal('songOptionsModal')">
+  <div class="modal-backdrop" id="songOptionsModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <div style="min-width:0;padding-right:10px;">
           <div id="optSongTitle" style="font-size:15px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Song Options</div>
           <div id="optSongRepo" style="font-size:11px;color:var(--muted);">Repo</div>
         </div>
-        <button class="v-pill" onclick="closeModal('songOptionsModal')">✕</button>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
 
       <button class="menu-option-btn" onclick="songMenuAction('play')">▶️ Play Now</button>
@@ -670,11 +821,11 @@
   </div>
 
   <!-- Custom In-App Lyrics Search Modal -->
-  <div class="modal-backdrop" id="lyricsSearchModal" onclick="if(event.target===this)closeModal('lyricsSearchModal')">
+  <div class="modal-backdrop" id="lyricsSearchModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="color:var(--accent);">🎤 Search & Pick Exact Lyrics</h3>
-        <button class="v-pill" onclick="closeModal('lyricsSearchModal')">✕</button>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
       <p style="font-size:11px;color:var(--muted);margin-top:4px;">Type song name + movie/artist (e.g. "Maate Vinadhuga Taxiwaala")</p>
       <div style="display:flex;gap:8px;margin-top:8px;">
@@ -682,14 +833,14 @@
         <button class="btn-primary" style="width:auto;margin-top:0;padding:0 16px;" onclick="executeManualLyricsSearch()">Search</button>
       </div>
       <div style="margin-top:8px;">
-        <button class="btn-secondary" style="margin-top:0;border-color:var(--accent);color:var(--accent);" onclick="closeModal('lyricsSearchModal');triggerUploadLyricsForCurrentSong()">📝 Or Upload Custom .lrc / .srt File to GitHub</button>
+        <button class="btn-secondary" style="margin-top:0;border-color:var(--accent);color:var(--accent);" onclick="closeAllModals();triggerUploadLyricsForCurrentSong()">📝 Or Upload Custom .lrc / .srt File to GitHub</button>
       </div>
       <div id="lyricsCandidateList" style="margin-top:10px;"></div>
     </div>
   </div>
 
   <!-- Sleep Timer Modal -->
-  <div class="modal-backdrop" id="sleepModal" onclick="if(event.target===this)closeModal('sleepModal')">
+  <div class="modal-backdrop" id="sleepModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
       <h3 style="color:var(--accent);margin-bottom:10px;">⏱️ Sleep Timer</h3>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -703,11 +854,11 @@
   </div>
 
   <!-- Settings & Auto Songs-Repo Selector Modal -->
-  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="color:var(--accent);">⚙️ GitHub Cloud & Token Lock</h3>
-        <button class="v-pill" onclick="closeModal('settingsModal')">✕</button>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
 
       <div id="tokenUnlockedSection" class="token-lock-box">
@@ -781,6 +932,7 @@
   let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
   let repoLyricsMap = JSON.parse(localStorage.getItem("vibe_repo_lyrics_map") || "{}");
   let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
+  let activeTab = "home";
   let activeRepoFilter = "ALL";
   let activePlaylistFilter = null;
   let selectedMenuSongId = null;
@@ -825,6 +977,51 @@
     const key = `${repoName.toLowerCase()}/${cleanTitle.toLowerCase()}`;
     const localKey = `vibe_custom_lrc_${repoName.toLowerCase()}_${cleanTitle.toLowerCase()}`;
     return !!repoLyricsMap[key] || !!localStorage.getItem(localKey);
+  }
+
+  /* ================= ANDROID EDGE-SWIPE BACK NAVIGATION ================= */
+  window.handleNativeBack = function() {
+    // 1. Close any open modal first
+    const openModalEl = document.querySelector(".modal-backdrop.open");
+    if (openModalEl) {
+      closeAllModals(true);
+      return true;
+    }
+    // 2. Exit fullscreen video if active
+    const vBox = document.getElementById("videoBox");
+    if (vBox && vBox.classList.contains("fullscreen-mode")) {
+      toggleVideoFullscreen();
+      return true;
+    }
+    // 3. Exit immersive full lyrics if active
+    const lWrap = document.getElementById("lyricsWrapper");
+    if (lWrap && lWrap.classList.contains("immersive")) {
+      lWrap.classList.remove("immersive");
+      document.getElementById("immersiveBtn").classList.remove("on");
+      return true;
+    }
+    // 4. Return from Add/Upload or Library tab back to Home tab
+    if (activeTab !== "home") {
+      switchTab("home", true);
+      return true;
+    }
+    // 5. Reset active repo/playlist filter on Home back to All
+    if (activeRepoFilter !== "ALL" || activePlaylistFilter) {
+      setRepoFilter("ALL");
+      return true;
+    }
+    // Already on Home root: let Android move task to background
+    return false;
+  };
+
+  window.addEventListener("popstate", () => {
+    window.handleNativeBack();
+  });
+
+  function pushNavHistoryState(tag) {
+    try {
+      history.pushState({ vibeState: tag }, "", "#" + tag);
+    } catch (e) {}
   }
 
   /* ================= TOKEN-ONLY PIN LOCK & HIDE ================= */
@@ -980,7 +1177,7 @@
     }
     ghRepos = checkedRepos;
     localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
-    closeModal("settingsModal");
+    closeAllModals();
     showToast(`Syncing ${ghRepos.length} repositories...`);
     await syncAllRepositories();
     showToast(`✅ Synced ${allSongs.length} songs!`);
@@ -1003,10 +1200,12 @@
     const src = savedLogo || "logo.png";
     const hImg = document.getElementById("headerLogoImg");
     const dImg = document.getElementById("discLogoImg");
+    const mImg = document.getElementById("miniPlayerThumb");
     hImg.style.display = "block";
     dImg.style.display = "block";
     hImg.src = src;
     dImg.src = src;
+    if (mImg) mImg.src = src;
   }
   function changeCustomLogo(e) {
     const file = e.target.files[0];
@@ -1079,19 +1278,36 @@
     root.style.setProperty("--bg", bgTint);
   }
 
-  /* ================= NAVIGATION & MODALS ================= */
-  function switchTab(tab) {
+  /* ================= NAVIGATION, PERSISTENT MINI PLAYER & MODALS ================= */
+  function updateBottomMiniPlayer() {
+    const bar = document.getElementById("bottomMiniPlayer");
+    const hasTrack = currentIndex >= 0 || !!activeMedia.src;
+    const isAwayFromMainPlayer = activeTab !== "home" || window.scrollY > 360;
+    if (hasTrack && isAwayFromMainPlayer && !document.body.classList.contains("in-system-pip")) {
+      bar.classList.add("show");
+    } else {
+      bar.classList.remove("show");
+    }
+  }
+
+  function switchTab(tab, fromPopState = false) {
+    activeTab = tab;
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
     document.getElementById("view-" + tab).classList.add("active");
     document.getElementById("nav-" + tab).classList.add("active");
+    if (!fromPopState && tab !== "home") {
+      pushNavHistoryState("tab-" + tab);
+    }
     if (tab === "library") {
       renderPlaylists();
       refreshRepoStats(false);
     }
     if (tab === "add") populateUploadRepoSelect();
     checkMiniPipVisibility();
+    updateBottomMiniPlayer();
   }
+
   function openModal(id) {
     if (id === "settingsModal") {
       document.getElementById("ghUserInput").value = ghUser;
@@ -1100,10 +1316,12 @@
       discoverSongRepos(false);
     }
     document.getElementById(id).classList.add("open");
+    pushNavHistoryState("modal-" + id);
   }
-  function closeModal(id) {
-    document.getElementById(id).classList.remove("open");
-    if (id === "settingsModal" && tokenLockPin && ghToken) {
+
+  function closeAllModals(fromPopState = false) {
+    document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+    if (tokenLockPin && ghToken) {
       refreshTokenLockUI(true);
     }
   }
@@ -1235,6 +1453,7 @@
     activeRepoFilter = repo;
     activePlaylistFilter = null;
     document.getElementById("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
+    if (repo !== "ALL") pushNavHistoryState("filter-" + repo);
     renderRepoChips();
     renderSongList();
   }
@@ -1243,6 +1462,7 @@
     activePlaylistFilter = plName;
     activeRepoFilter = "ALL";
     document.getElementById("listHeaderTitle").textContent = `Playlist: ${plName}`;
+    pushNavHistoryState("playlist-" + plName);
     renderRepoChips();
     renderSongList();
   }
@@ -1480,7 +1700,7 @@
 
   async function songMenuAction(action) {
     const song = allSongs.find(s => s.id === selectedMenuSongId);
-    closeModal("songOptionsModal");
+    closeAllModals();
     if (!song) return;
 
     if (action === "play") {
@@ -1722,6 +1942,8 @@
     applyDynamicSongColor(displayTitle + song.id);
     document.getElementById("songTitle").textContent = displayTitle;
     document.getElementById("songSub").textContent = `${song.isVideo ? 'Video' : 'Audio'} • ${song.repo}`;
+    document.getElementById("miniPlayerTitle").textContent = displayTitle;
+    document.getElementById("miniPlayerSub").textContent = `${song.isVideo ? 'Video' : 'Audio'} • ${song.repo}`;
 
     let playUrl = song.url;
     try {
@@ -1735,6 +1957,7 @@
 
     setupMediaMode(song.isVideo, playUrl, displayTitle, startTimeSec, song);
     renderSongList();
+    updateBottomMiniPlayer();
     preloadNextSong(idx);
   }
 
@@ -1818,7 +2041,10 @@
     applyDynamicSongColor(cleanTitle + Date.now());
     document.getElementById("songTitle").textContent = cleanTitle;
     document.getElementById("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
+    document.getElementById("miniPlayerTitle").textContent = cleanTitle;
+    document.getElementById("miniPlayerSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
     setupMediaMode(isVid, streamUrl, cleanTitle, 0, { name: cleanTitle, fileName, repo: "Local Phone" });
+    updateBottomMiniPlayer();
   };
 
   function togglePlay() {
@@ -1840,7 +2066,9 @@
 
   function setPlayIcons(playing) {
     document.getElementById("playBtn").textContent = playing ? "⏸" : "▶";
+    document.getElementById("miniPlayBtn").textContent = playing ? "⏸" : "▶";
     document.getElementById("discVisual").classList.toggle("playing", playing);
+    document.getElementById("miniPlayerThumb").classList.toggle("playing", playing);
   }
 
   function nextSong() {
@@ -1931,6 +2159,16 @@
 
     syncActiveLyricLine(true);
     showToast(`Lyrics Sync: ${label}`);
+  }
+
+  function resetLyricsOffset() {
+    lyricsTimeOffset = 0;
+    document.getElementById("lyricsOffsetBadge").textContent = "0.0s";
+    if (currentIndex >= 0 && allSongs[currentIndex]) {
+      localStorage.removeItem("vibe_lyr_offset_" + allSongs[currentIndex].id.toLowerCase());
+    }
+    syncActiveLyricLine(true);
+    showToast("Lyrics Sync Reset (0.0s)");
   }
 
   function toggleLyricsFontSize() {
@@ -2035,6 +2273,7 @@
       lWrap.style.display = "flex";
       lWrap.classList.add("immersive");
       immBtn.classList.add("on");
+      pushNavHistoryState("immersive-lyrics");
       syncActiveLyricLine(true);
     }
   }
@@ -2081,7 +2320,6 @@
     const cleanFullName = cleanSongDisplayName(rawTitle);
     const repoName = songObj?.repo || "";
 
-    // 1. PRIORITY 1: Check local custom uploaded .lrc cache for this exact song
     if (repoName) {
       const localLrcKey = `vibe_custom_lrc_${repoName.toLowerCase()}_${cleanFullName.toLowerCase()}`;
       const localCustomLrc = localStorage.getItem(localLrcKey);
@@ -2090,11 +2328,10 @@
         return;
       }
 
-      // 2. PRIORITY 2: Check GitHub Repo companion .lrc file
       const gitMapKey = `${repoName.toLowerCase()}/${cleanFullName.toLowerCase()}`;
       const gitLrcMeta = repoLyricsMap[gitMapKey];
       if (gitLrcMeta && gitLrcMeta.rawUrl) {
-        lBox.innerHTML = `<div style="color:var(--accent);padding-top:32px;">☁️ Loading your GitHub lyrics file...</div>`;
+        lBox.innerHTML = `<div style="color:var(--accent);padding-top:42px;">☁️ Loading your GitHub lyrics file...</div>`;
         try {
           const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
           const gitRes = await fetch(`${gitLrcMeta.rawUrl}?t=${Date.now()}`, { headers, cache: "no-store" });
@@ -2108,7 +2345,6 @@
       }
     }
 
-    // 3. PRIORITY 3: Check saved user manual pick from lrclib
     const cleanQuery = normalizeLyricQuery(rawTitle);
     const savedOverride = localStorage.getItem("vibe_lyr_pick_" + cleanQuery.toLowerCase());
     if (savedOverride) {
@@ -2117,8 +2353,7 @@
       return;
     }
 
-    // 4. PRIORITY 4: Smart Multi-Stage Search on lrclib.net
-    lBox.innerHTML = `<div style="color:var(--muted);padding-top:32px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
+    lBox.innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
     const words = cleanQuery.split(" ").filter(Boolean);
     const queriesToTry = [cleanQuery];
     if (words.length >= 4) queriesToTry.push(words.slice(0, 3).join(" "));
@@ -2151,12 +2386,9 @@
 
         if (bestScore < 0) {
           lBox.innerHTML = `
-            <div style="padding-top:24px;color:var(--muted);font-size:13px;">
+            <div style="padding-top:32px;color:var(--muted);font-size:13px;">
               Exact synced lyrics not matched for "${cleanQuery}"<br/>
-              <div style="display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
-                <button class="tool-chip on" onclick="openLyricsSearchModal()">🔍 Search Manually</button>
-                <button class="tool-chip" onclick="triggerUploadLyricsForCurrentSong()">📝 Upload .lrc to Git</button>
-              </div>
+              <span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span>
             </div>`;
           return;
         }
@@ -2164,16 +2396,13 @@
         renderLyricsContent(best.syncedLyrics || best.plainLyrics || "", `${best.trackName || cleanQuery}`);
       } else {
         lBox.innerHTML = `
-          <div style="padding-top:24px;color:var(--muted);font-size:13px;">
+          <div style="padding-top:32px;color:var(--muted);font-size:13px;">
             Lyrics not found for "${cleanQuery}"<br/>
-            <div style="display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button class="tool-chip on" onclick="openLyricsSearchModal()">🔍 Search Song / Movie</button>
-              <button class="tool-chip" onclick="triggerUploadLyricsForCurrentSong()">📝 Upload .lrc to Git</button>
-            </div>
+            <span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span>
           </div>`;
       }
     } catch (e) {
-      lBox.innerHTML = `<div style="padding-top:32px;color:var(--muted);">Offline — upload a .lrc file once to save permanently</div>`;
+      lBox.innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below to add lyrics</div>`;
     }
   }
 
@@ -2194,24 +2423,18 @@
       }
     }
 
-    const footerActions = `
-      <div style="margin-top:16px;padding-bottom:8px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-        <button class="tool-chip" onclick="openLyricsSearchModal()">Wrong lyrics? Search</button>
-        <button class="tool-chip on" onclick="triggerUploadLyricsForCurrentSong()">📝 Upload .lrc to Git</button>
-      </div>`;
-
     if (timed.length > 0) {
       parsedLyrics = timed;
       lBox.innerHTML =
         (sourceBadge ? `<div style="font-size:10px;color:var(--muted);margin-bottom:6px;">Source: ${sourceBadge}</div>` : "") +
         parsedLyrics.map(l =>
           `<div class="lyric-line" onclick="activeMedia.currentTime=Math.max(0, ${l.time} - lyricsTimeOffset);syncActiveLyricLine(true)">${l.text || "♪"}</div>`
-        ).join("") + footerActions;
+        ).join("");
       syncActiveLyricLine(true);
     } else if (currentRawLyricsText.trim()) {
       lBox.innerHTML =
         (sourceBadge ? `<div style="font-size:10px;color:var(--muted);margin-bottom:6px;">Source: ${sourceBadge} (Plain Text)</div>` : "") +
-        `<div style="white-space:pre-line;font-size:14px;line-height:1.7;color:var(--text);">${currentRawLyricsText}</div>` + footerActions;
+        `<div style="white-space:pre-line;font-size:14px;line-height:1.7;color:var(--text);">${currentRawLyricsText}</div>`;
     }
   }
 
@@ -2261,7 +2484,7 @@
     }
     const chosenText = picked.syncedLyrics || picked.plainLyrics || "";
     renderLyricsContent(chosenText, picked.trackName || "Selected Lyrics");
-    closeModal("lyricsSearchModal");
+    closeAllModals();
     if (!lyricsVisible) toggleLyricsView();
 
     const activeSongObj = currentIndex >= 0 ? allSongs[currentIndex] : null;
@@ -2276,7 +2499,7 @@
   /* ================= SLEEP TIMER, SPEED & 200% AUDIO BOOST ================= */
   function setSleepTimer(minutes) {
     clearInterval(sleepInterval);
-    closeModal("sleepModal");
+    closeAllModals();
     if (minutes <= 0) {
       sleepEndTime = 0;
       document.getElementById("sleepCountdownLabel").textContent = "";
@@ -2378,6 +2601,7 @@
     const entering = !vBox.classList.contains("fullscreen-mode");
     vBox.classList.toggle("fullscreen-mode", entering);
     document.getElementById("vFullBtn").textContent = entering ? "✕ Exit" : "⛶ Full";
+    if (entering) pushNavHistoryState("fullscreen-video");
     try {
       if (entering) {
         if (vBox.requestFullscreen) await vBox.requestFullscreen();
@@ -2391,6 +2615,7 @@
 
   window.onNativePiPChanged = function(isInPip) {
     document.body.classList.toggle("in-system-pip", !!isInPip);
+    updateBottomMiniPlayer();
     if (isInPip && isVideoMode && videoEl.paused) {
       videoEl.play().catch(() => {});
     }
@@ -2411,7 +2636,7 @@
       miniBox.style.display = "none";
       return;
     }
-    const scrolledDown = window.scrollY > 260 || !document.getElementById("view-home").classList.contains("active");
+    const scrolledDown = window.scrollY > 260 || activeTab !== "home";
     miniBox.style.display = scrolledDown ? "block" : "none";
     if (scrolledDown && !document.getElementById("miniPipSlot").contains(videoEl)) {
       document.getElementById("miniPipSlot").appendChild(videoEl);
@@ -2419,7 +2644,10 @@
       vBox.prepend(videoEl);
     }
   }
-  window.addEventListener("scroll", checkMiniPipVisibility);
+  window.addEventListener("scroll", () => {
+    checkMiniPipVisibility();
+    updateBottomMiniPlayer();
+  });
   function closeMiniPip() {
     videoEl.pause();
     setPlayIcons(false);
@@ -2644,7 +2872,7 @@
     renderRepoChips();
     renderSongList();
     playAtIndex(0);
-    switchTab("home");
+    switchTab("home", true);
   }
 
   /* ================= PLAYLISTS & AUTO-DOWNLOAD OFFLINE ================= */
@@ -2677,7 +2905,7 @@
       const count = (playlists[name] || []).length;
       return `
         <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
-          <div onclick="setPlaylistFilter('${name}');switchTab('home')" style="cursor:pointer;">
+          <div onclick="setPlaylistFilter('${name}');switchTab('home', true)" style="cursor:pointer;">
             <div style="font-weight:700;font-size:14px;">🎵 ${name}</div>
             <div style="font-size:11px;color:var(--muted);">${count} songs</div>
           </div>
@@ -2820,6 +3048,8 @@
           applyDynamicSongColor(displayTitle + song.id);
           document.getElementById("songTitle").textContent = displayTitle;
           document.getElementById("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${song.repo}`;
+          document.getElementById("miniPlayerTitle").textContent = displayTitle;
+          document.getElementById("miniPlayerSub").textContent = `${song.repo}`;
           activeMedia = song.isVideo ? videoEl : audioEl;
           activeMedia.src = song.url;
           activeMedia.onloadedmetadata = () => {
@@ -2828,6 +3058,7 @@
             fetchAutoLyrics(displayTitle, activeMedia.duration || 0, song);
           };
           renderSongList();
+          updateBottomMiniPlayer();
         }
       }
     } catch (e) {}
