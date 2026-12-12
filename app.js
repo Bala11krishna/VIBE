@@ -731,7 +731,7 @@ async function songMenuAction(act) {
     });
     if (res.ok) {
       allSongs = allSongs.filter(x => x.id !== s.id);
-      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => s.repo !== "Local Phone")));
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
       renderRepoChips(); renderSongList(); refreshRepoStats(false); showToast("🗑️ Deleted!");
     } else showToast("❌ Delete failed");
   }
@@ -1021,6 +1021,8 @@ async function selectLyricCandidate(i) {
 }
 
 /* ================= PLAYBACK, VIDEO, PIP & EXTERNAL STREAM ================= */
+let queuedExternalMediaArgs = null;
+
 function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (i !== -1) playAtIndex(i); }
 
 async function playAtIndex(idx, startSec = 0) {
@@ -1087,20 +1089,33 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
 }
 
 window.playExternalStream = function(url, name, mime) {
-  const isVid = (mime && mime.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi|3gp)$/i.test(name);
-  const title = cleanSongDisplayName(name);
+  if (!url) return;
+  if (!$("songTitle") || !videoEl) {
+    queuedExternalMediaArgs = [url, name, mime];
+    return;
+  }
+  const isVid = (mime && mime.toLowerCase().startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi|3gp|m4v)$/i.test(name || url);
+  const title = cleanSongDisplayName(name || "External Media");
   currentRawFallbackUrl = "";
   applyDynamicSongColor(title + Date.now());
   $("songTitle").textContent = title;
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   $("miniPlayerTitle").textContent = title;
   $("miniPlayerSub").textContent = "File Manager";
-  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name, repo: "Local Phone" }, false);
+  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false);
   if (isVid) {
     videoEl.muted = false;
     videoEl.volume = 1.0;
   }
   updateBottomMiniPlayer();
+};
+
+window.flushPendingExternalMedia = function() {
+  if (queuedExternalMediaArgs) {
+    const args = queuedExternalMediaArgs;
+    queuedExternalMediaArgs = null;
+    window.playExternalStream(args[0], args[1], args[2]);
+  }
 };
 
 function togglePlay() {
@@ -1246,6 +1261,8 @@ window.onNativePiPChanged = p => {
     if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("videoBox").style.display = "block";
     $("discVisual").style.display = "none";
+    window.activeMedia = videoEl;
+    activeMedia = videoEl;
     videoEl.muted = false;
     videoEl.volume = 1.0;
     if (videoEl.src && videoEl.paused) {
