@@ -199,27 +199,35 @@ async function saveSelectedReposAndSync() {
 }
 
 const DEFAULT_DISC_ART = "data:image/svg+xml;utf8," + encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">
   <defs>
     <radialGradient id="bg" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#2b1055"/>
-      <stop offset="65%" stop-color="#130833"/>
-      <stop offset="100%" stop-color="#070414"/>
+      <stop offset="0%" stop-color="#2a1052"/>
+      <stop offset="65%" stop-color="#12072e"/>
+      <stop offset="100%" stop-color="#060312"/>
     </radialGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="50%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
   </defs>
-  <rect width="200" height="200" fill="url(#bg)"/>
-  <circle cx="100" cy="100" r="82" fill="none" stroke="#a855f7" stroke-width="2.5" stroke-dasharray="3 9" opacity="0.65"/>
-  <circle cx="100" cy="100" r="68" fill="none" stroke="#ec4899" stroke-width="4" stroke-dasharray="4 8" opacity="0.85"/>
-  <circle cx="100" cy="100" r="54" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="2 7" opacity="0.7"/>
-  <text x="42" y="54" fill="#fde68a" font-size="18">♪</text>
-  <text x="144" y="52" fill="#fbcfe8" font-size="16">♫</text>
-  <text x="34" y="135" fill="#fbcfe8" font-size="17">𝄞</text>
-  <text x="148" y="142" fill="#fde68a" font-size="18">♪</text>
-  <text x="95" y="176" fill="#e9d5ff" font-size="15">♫</text>
+  <rect width="220" height="220" fill="url(#bg)"/>
+  <circle cx="110" cy="110" r="92" fill="none" stroke="url(#ringGrad)" stroke-width="5" stroke-dasharray="3 8" opacity="0.85"/>
+  <circle cx="110" cy="110" r="78" fill="none" stroke="#d946ef" stroke-width="4" stroke-dasharray="4 7" opacity="0.9"/>
+  <circle cx="110" cy="110" r="65" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.75"/>
+  <circle cx="110" cy="110" r="52" fill="#090d16" stroke="#a855f7" stroke-width="2.5"/>
+  <circle cx="110" cy="110" r="34" fill="none" stroke="#00e676" stroke-width="3.5"/>
+  <circle cx="110" cy="110" r="20" fill="none" stroke="#00e676" stroke-width="3"/>
+  <circle cx="110" cy="110" r="7" fill="#00e676"/>
+  <text x="34" y="52" fill="#fde68a" font-size="18">♪</text>
+  <text x="166" y="50" fill="#fbcfe8" font-size="16">♫</text>
+  <text x="26" y="148" fill="#fbcfe8" font-size="18">𝄞</text>
+  <text x="170" y="150" fill="#fde68a" font-size="18">♪</text>
+  <text x="102" y="205" fill="#e9d5ff" font-size="15">♫</text>
 </svg>
 `);
 
-/* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function applySavedLogo() {
   const customSrc = localStorage.getItem("vibe_custom_logo");
   const baseSrc = customSrc || "logo.png";
