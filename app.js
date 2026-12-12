@@ -27,6 +27,7 @@ let d8DepthVal = parseFloat(localStorage.getItem("vibe_8d_depth") || "80");
 let lyricsVisible = false, parsedLyrics = [], currentRawLyricsText = "", lyricsTimeOffset = 0;
 let lastSearchResults = [], subtitleCues = [], sleepEndTime = 0, sleepInterval = null, lastTrackHue = -1;
 let savedPipVideoTime = 0;
+let activeExternalMediaUrl = "";
 
 const audioEl = $("audioPlayer");
 const videoEl = $("videoPlayer");
@@ -1028,6 +1029,7 @@ function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (
 
 async function playAtIndex(idx, startSec = 0) {
   if (idx < 0 || idx >= allSongs.length) return;
+  activeExternalMediaUrl = "";
   currentIndex = idx; shuffleHistory.add(idx);
   const s = allSongs[idx], det = getSongDetails(s);
   const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
@@ -1044,8 +1046,11 @@ async function playAtIndex(idx, startSec = 0) {
   if (allSongs.length > 1) { const nx = allSongs[(idx + 1) % allSongs.length]; if (nx && !nx.isVideo) nextPreloader.src = nx.url; }
 }
 
-function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAudioGraph = true) {
-  audioEl.pause(); videoEl.pause();
+function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAudioGraph = true, keepExistingSrc = false) {
+  if (!keepExistingSrc) {
+    audioEl.pause();
+    videoEl.pause();
+  }
   window.isVideoMode = isVid;
   isVideoMode = isVid;
   $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
@@ -1071,6 +1076,15 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
     audioEl.volume = 1.0;
   }
 
+  if (keepExistingSrc && activeMedia.src) {
+    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
+    if (activeMedia.paused) {
+      activeMedia.play()?.then(() => setPlayIcons(true)).catch(() => {});
+    }
+    return;
+  }
+
+  savedPipVideoTime = startSec || 0;
   $("bufferBadge").classList.add("show");
   activeMedia.src = url;
   activeMedia.load();
@@ -1096,6 +1110,10 @@ window.playExternalStream = function(url, name, mime) {
     window.__pendingExternalMedia = [url, name, mime];
     return;
   }
+  if (activeExternalMediaUrl === url && videoEl.src === url && !videoEl.paused) {
+    return;
+  }
+  activeExternalMediaUrl = url;
   const isVid = (mime && mime.toLowerCase().startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi|3gp|m4v)$/i.test(name || url);
   const title = cleanSongDisplayName(name || "External Media");
   currentRawFallbackUrl = "";
@@ -1111,7 +1129,7 @@ window.playExternalStream = function(url, name, mime) {
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   $("miniPlayerTitle").textContent = title;
   $("miniPlayerSub").textContent = "File Manager";
-  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false);
+  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false, false);
   if (isVid) {
     videoEl.muted = false;
     videoEl.volume = 1.0;
@@ -1171,7 +1189,7 @@ function updateTimeUI() {
   const cur = activeMedia.currentTime || 0, dur = activeMedia.duration || 0;
   $("curTime").textContent = formatTime(cur); $("durTime").textContent = formatTime(dur);
   if (dur > 0) $("seekBar").value = (cur / dur) * 100;
-  if (isVideoMode && cur > 0) savedPipVideoTime = cur;
+  if (isVideoMode && cur > 0.2) savedPipVideoTime = cur;
   if (parsedLyrics.length && lyricsVisible) syncActiveLyricLine(false);
   if (subtitleCues.length) {
     const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
@@ -1259,7 +1277,17 @@ async function toggleVideoFullscreen() {
 
 window.onNativePiPChanged = p => {
   document.body.classList.toggle("in-system-pip", !!p);
+  if (p && (window.isVideoMode || isVideoMode) && videoEl.currentTime > 0) {
+    savedPipVideoTime = videoEl.currentTime;
+  }
   if (window.isVideoMode || isVideoMode) {
+    if (activeTab !== "home") {
+      activeTab = "home";
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      $("view-home").classList.add("active");
+      $("nav-home").classList.add("active");
+    }
     if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("videoBox").style.display = "block";
     $("discVisual").style.display = "none";
@@ -1267,7 +1295,7 @@ window.onNativePiPChanged = p => {
     activeMedia = videoEl;
     videoEl.muted = false;
     videoEl.volume = 1.0;
-    if (!p && savedPipVideoTime > 0 && Math.abs((videoEl.currentTime || 0) - savedPipVideoTime) > 1.5) {
+    if (!p && savedPipVideoTime > 0 && Math.abs((videoEl.currentTime || 0) - savedPipVideoTime) > 1.2) {
       try { videoEl.currentTime = savedPipVideoTime; } catch (e) {}
     }
     if (videoEl.src && videoEl.paused) {
@@ -1278,6 +1306,9 @@ window.onNativePiPChanged = p => {
 };
 
 function triggerSystemPiP() {
+  if ((window.isVideoMode || isVideoMode) && videoEl.currentTime > 0) {
+    savedPipVideoTime = videoEl.currentTime;
+  }
   if (window.AndroidVibe?.enterPiP) window.AndroidVibe.enterPiP();
   else videoEl.requestPictureInPicture?.().catch(() => {});
 }
