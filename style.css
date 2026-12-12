@@ -138,7 +138,7 @@ body.in-system-pip #videoPlayer {
 }
 .stage {
   position: relative; width: 100%; min-height: 230px; border-radius: 16px; overflow: hidden;
-  background: radial-gradient(circle at center, var(--accent-soft) 0%, #04070B 72%);
+  background: radial-gradient(circle at center, #1b0d47 0%, #070414 78%);
   border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
 }
@@ -173,8 +173,8 @@ body.in-system-pip #videoPlayer {
 
 .floating-note {
   position: absolute; left: 50%; top: 50%;
-  font-size: 15px; font-weight: 900; color: var(--accent);
-  text-shadow: 0 0 10px var(--accent-glow);
+  font-size: 15px; font-weight: 900; color: #f6d5ff;
+  text-shadow: 0 0 10px rgba(217, 70, 239, 0.85);
   pointer-events: none; opacity: 0; z-index: 3;
   animation: noteFloat 2.6s ease-out infinite;
   animation-play-state: paused;
@@ -194,10 +194,10 @@ body.in-system-pip #videoPlayer {
 }
 
 .disc {
-  position: relative; width: 132px; height: 132px; border-radius: 50%;
-  background: radial-gradient(circle, var(--surface-2) 38%, #070B12 100%);
-  border: 3px solid var(--accent);
-  box-shadow: 0 0 var(--pulse-spread) var(--accent-glow);
+  position: relative; width: 136px; height: 136px; border-radius: 50%;
+  background: radial-gradient(circle, #2b1055 0%, #0d0724 85%);
+  border: 2px solid rgba(217, 70, 239, 0.75);
+  box-shadow: 0 0 var(--pulse-spread) rgba(139, 92, 246, 0.55);
   display: flex; align-items: center; justify-content: center;
   animation: spin 14s linear infinite; animation-play-state: paused;
   transition: border-color 0.6s ease, box-shadow 0.1s linear; overflow: hidden;
@@ -205,11 +205,9 @@ body.in-system-pip #videoPlayer {
 }
 .disc.playing { animation-play-state: running; }
 .disc-logo {
-  width: 108px; height: 108px; border-radius: 50%;
+  width: 136px; height: 136px; border-radius: 50%;
   object-fit: cover; display: block !important;
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 14px var(--accent-glow);
-  background: #06090E;
+  background: #0d0724;
 }
 .disc-hole { display: none; }
 @keyframes spin { 100% { transform: rotate(360deg); } }
