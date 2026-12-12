@@ -26,6 +26,7 @@ let d8SpeedVal = parseFloat(localStorage.getItem("vibe_8d_speed") || "2.0");
 let d8DepthVal = parseFloat(localStorage.getItem("vibe_8d_depth") || "80");
 let lyricsVisible = false, parsedLyrics = [], currentRawLyricsText = "", lyricsTimeOffset = 0;
 let lastSearchResults = [], subtitleCues = [], sleepEndTime = 0, sleepInterval = null, lastTrackHue = -1;
+let savedPipVideoTime = 0;
 
 const audioEl = $("audioPlayer");
 const videoEl = $("videoPlayer");
@@ -1170,6 +1171,7 @@ function updateTimeUI() {
   const cur = activeMedia.currentTime || 0, dur = activeMedia.duration || 0;
   $("curTime").textContent = formatTime(cur); $("durTime").textContent = formatTime(dur);
   if (dur > 0) $("seekBar").value = (cur / dur) * 100;
+  if (isVideoMode && cur > 0) savedPipVideoTime = cur;
   if (parsedLyrics.length && lyricsVisible) syncActiveLyricLine(false);
   if (subtitleCues.length) {
     const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
@@ -1265,6 +1267,9 @@ window.onNativePiPChanged = p => {
     activeMedia = videoEl;
     videoEl.muted = false;
     videoEl.volume = 1.0;
+    if (!p && savedPipVideoTime > 0 && Math.abs((videoEl.currentTime || 0) - savedPipVideoTime) > 1.5) {
+      try { videoEl.currentTime = savedPipVideoTime; } catch (e) {}
+    }
     if (videoEl.src && videoEl.paused) {
       videoEl.play().then(() => setPlayIcons(true)).catch(() => {});
     }
