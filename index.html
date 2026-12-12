@@ -311,7 +311,7 @@
     .song-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .song-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    /* Custom File Picker Box (Fixes WebView "No file chosen" bug) */
+    /* Custom Cumulative Multi-File Queue Picker */
     .file-pick-zone {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       background: var(--bg); border: 1px dashed var(--accent);
@@ -327,7 +327,7 @@
     .selected-files-preview {
       margin-top: 8px; font-size: 12px; color: var(--accent);
       background: var(--accent-soft); padding: 8px 10px; border-radius: 10px;
-      display: none; line-height: 1.5; max-height: 110px; overflow-y: auto;
+      display: none; line-height: 1.5; max-height: 140px; overflow-y: auto;
     }
 
     /* Views & Bottom Nav */
@@ -543,14 +543,14 @@
   <main id="view-add" class="view">
     <div class="card">
       <h3 style="color:var(--accent);">☁️ Batch Upload to GitHub Repo</h3>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Uploads clean song filenames (no timestamp numbers added) & updates count immediately.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Tap "Add Files" repeatedly to build a multi-song upload queue, then upload all at once.</p>
       <select class="input-field" id="uploadRepoSelect"></select>
 
-      <!-- Custom Multi-File Picker UI (Fixes WebView "No file chosen" display) -->
+      <!-- Cumulative Multi-File Queue Picker -->
       <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple style="display:none" onchange="onBatchFilesSelected(event)" />
       <div class="file-pick-zone" onclick="document.getElementById('batchAudioInput').click()">
-        <span class="pick-btn-pill">📂 Choose Files</span>
-        <span class="pick-label-text" id="batchPickLabel">Tap to select 1 or multiple songs</span>
+        <span class="pick-btn-pill">➕ Add Files</span>
+        <span class="pick-label-text" id="batchPickLabel">Tap to add songs to upload queue</span>
       </div>
       <div class="selected-files-preview" id="batchSelectedPreview"></div>
 
@@ -560,7 +560,7 @@
 
     <div class="card">
       <h3 style="color:var(--accent);">📱 Play Local Phone Files (Instant)</h3>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select multiple local audio or video files from phone memory without uploading.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select local audio or video files from phone memory without uploading.</p>
       <input type="file" id="localMediaInput" accept="audio/*,video/*" multiple style="display:none" onchange="loadLocalFiles(event)" />
       <div class="file-pick-zone" onclick="document.getElementById('localMediaInput').click()">
         <span class="pick-btn-pill">🎵 Choose Local Files</span>
@@ -937,7 +937,7 @@
   /* ================= GITHUB SYNC (WITH CACHE-BUSTER), STORAGE METER & SONG COUNT ================= */
   async function syncAllRepositories() {
     const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
-    const bust = `t=${Date.now()}`; // Prevents stale 70-song cached responses after upload
+    const bust = `t=${Date.now()}`;
     let fetched = [];
     let repoStats = {};
     const localOnlySongs = allSongs.filter(s => s.repo === "Local Phone");
@@ -983,7 +983,6 @@
     }
 
     if (fetched.length > 0 || localOnlySongs.length > 0) {
-      // Merge newly uploaded tracks that might not be in stale API cache yet
       const fetchedIds = new Set(fetched.map(s => s.id));
       const freshUploads = allSongs.filter(s => s.justUploaded && !fetchedIds.has(s.id));
       allSongs = [...localOnlySongs, ...freshUploads, ...fetched];
@@ -1213,7 +1212,6 @@
         body: JSON.stringify({ message: `Remove old ${song.fileName}`, sha: song.sha })
       });
 
-      // Update local state immediately
       song.id = `${targetRepo}/${newFileName}`;
       song.name = newCleanTitle;
       song.fileName = newFileName;
@@ -1827,29 +1825,60 @@
     return 0;
   }
 
-  /* ================= MULTI-FILE SELECTION & INSTANT COUNT BATCH UPLOAD ================= */
+  /* ================= CUMULATIVE MULTI-FILE QUEUE & INSTANT BATCH UPLOAD ================= */
   function populateUploadRepoSelect() {
     const sel = document.getElementById("uploadRepoSelect");
     sel.innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
   }
 
-  function onBatchFilesSelected(event) {
-    selectedBatchFiles = Array.from(event.target.files || []);
+  function renderBatchQueuePreview() {
     const label = document.getElementById("batchPickLabel");
     const preview = document.getElementById("batchSelectedPreview");
     if (selectedBatchFiles.length === 0) {
-      label.textContent = "Tap to select 1 or multiple songs";
+      label.textContent = "Tap to add songs to upload queue";
+      label.style.color = "var(--muted)";
       preview.style.display = "none";
       return;
     }
-    label.textContent = `✅ ${selectedBatchFiles.length} file${selectedBatchFiles.length > 1 ? 's' : ''} selected`;
+    label.textContent = `✅ ${selectedBatchFiles.length} file${selectedBatchFiles.length > 1 ? 's' : ''} in queue (Tap to add more)`;
     label.style.color = "var(--accent)";
     preview.style.display = "block";
-    preview.innerHTML = selectedBatchFiles.map((f, i) => `${i + 1}. ${cleanSongDisplayName(f.name)}`).join("<br>");
+    preview.innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:4px;">
+        <b>Upload Queue (${selectedBatchFiles.length})</b>
+        <span onclick="clearBatchQueue()" style="color:var(--danger);cursor:pointer;font-weight:800;">🗑️ Clear All</span>
+      </div>` +
+      selectedBatchFiles.map((f, i) =>
+        `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px;">${i + 1}. ${cleanSongDisplayName(f.name)}</span>
+          <span onclick="removeBatchFileAt(${i})" style="color:var(--danger);cursor:pointer;font-weight:800;">✕</span>
+        </div>`
+      ).join("");
+  }
+
+  function onBatchFilesSelected(event) {
+    const newlyPicked = Array.from(event.target.files || []);
+    if (newlyPicked.length === 0) return;
+    for (const f of newlyPicked) {
+      const exists = selectedBatchFiles.some(existing => existing.name === f.name && existing.size === f.size);
+      if (!exists) selectedBatchFiles.push(f);
+    }
+    event.target.value = "";
+    renderBatchQueuePreview();
+  }
+
+  function removeBatchFileAt(idx) {
+    selectedBatchFiles.splice(idx, 1);
+    renderBatchQueuePreview();
+  }
+
+  function clearBatchQueue() {
+    selectedBatchFiles = [];
+    renderBatchQueuePreview();
   }
 
   async function startBatchGitHubUpload() {
-    const files = selectedBatchFiles.length > 0 ? selectedBatchFiles : Array.from(document.getElementById("batchAudioInput").files || []);
+    const files = [...selectedBatchFiles];
     const repo = document.getElementById("uploadRepoSelect").value;
     const status = document.getElementById("uploadStatusText");
     if (!ghToken) {
@@ -1858,7 +1887,7 @@
       return;
     }
     if (!files || files.length === 0) {
-      showToast("Select at least 1 file");
+      showToast("Tap 'Add Files' to select songs first");
       return;
     }
 
@@ -1878,7 +1907,6 @@
         const safePath = encodeURIComponent(cleanFileName);
         const apiUrl = `https://api.github.com/repos/${ghUser}/${repo}/contents/${safePath}`;
 
-        // Check if file already exists in repo to get its SHA (allows overwriting without 422 error)
         let existingSha = null;
         try {
           const checkRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
@@ -1924,7 +1952,6 @@
             justUploaded: true
           };
 
-          // Immediately add/update in allSongs so badge jumps from 70 -> 71 instantly!
           const existingIdx = allSongs.findIndex(s => s.id === newSongObj.id);
           if (existingIdx !== -1) allSongs[existingIdx] = newSongObj;
           else allSongs.unshift(newSongObj);
@@ -1945,11 +1972,7 @@
     if (successCount > 0) {
       status.textContent = `✅ Uploaded ${successCount} of ${files.length} files to ${repo}!`;
       showToast(`✅ ${successCount} files added (${allSongs.length} Total)`);
-      selectedBatchFiles = [];
-      document.getElementById("batchAudioInput").value = "";
-      document.getElementById("batchPickLabel").textContent = "Tap to select 1 or multiple songs";
-      document.getElementById("batchPickLabel").style.color = "var(--muted)";
-      document.getElementById("batchSelectedPreview").style.display = "none";
+      clearBatchQueue();
       await syncAllRepositories();
     }
   }
