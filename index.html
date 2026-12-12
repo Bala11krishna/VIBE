@@ -81,7 +81,7 @@
       background: var(--surface-2); border: 1px solid var(--border);
       color: var(--text); width: 36px; height: 36px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 16px; cursor: pointer;
+      font-size: 16px; cursor: pointer; flex-shrink: 0;
     }
     .icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
@@ -301,14 +301,34 @@
     }
     .song-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
     .song-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--surface); border: 1px solid var(--border);
-      padding: 11px 13px; border-radius: 14px; cursor: pointer;
+      padding: 11px 12px; border-radius: 14px; cursor: pointer;
     }
     .song-item.playing { border-color: var(--accent); background: var(--accent-soft); }
     .song-info { flex: 1; min-width: 0; }
     .song-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .song-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .song-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Custom File Picker Box (Fixes WebView "No file chosen" bug) */
+    .file-pick-zone {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--bg); border: 1px dashed var(--accent);
+      border-radius: 12px; padding: 12px; margin-top: 10px; cursor: pointer;
+    }
+    .pick-btn-pill {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; white-space: nowrap;
+    }
+    .pick-label-text {
+      font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+    }
+    .selected-files-preview {
+      margin-top: 8px; font-size: 12px; color: var(--accent);
+      background: var(--accent-soft); padding: 8px 10px; border-radius: 10px;
+      display: none; line-height: 1.5; max-height: 110px; overflow-y: auto;
+    }
 
     /* Views & Bottom Nav */
     .view { display: none; }
@@ -334,7 +354,7 @@
     .btn-primary {
       width: 100%; padding: 12px; border-radius: 12px; border: none;
       background: var(--accent); color: #05110A; font-weight: 800; font-size: 14px;
-      cursor: pointer; margin-top: 8px;
+      cursor: pointer; margin-top: 10px;
     }
     .btn-secondary {
       width: 100%; padding: 10px; border-radius: 12px;
@@ -362,6 +382,15 @@
       background: var(--surface); border-top: 1px solid var(--border);
       border-radius: 22px 22px 0 0; padding: 18px;
     }
+    .menu-option-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 12px 14px; border-radius: 12px;
+      font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px;
+      text-align: left;
+    }
+    .menu-option-btn.danger { color: var(--danger); border-color: rgba(255,82,82,0.3); }
+
     .toast {
       position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
       background: #182232; color: #fff; border: 1px solid var(--accent);
@@ -417,7 +446,7 @@
       <div class="stage" id="mediaStage">
         <span class="buffer-badge" id="bufferBadge">Buffering...</span>
 
-        <!-- Spinning Disc with Middle Logo (logo.png) -->
+        <!-- Spinning Disc with Middle Logo -->
         <div class="disc" id="discVisual">
           <img class="disc-logo" id="discLogoImg" src="logo.png" alt="" />
           <div class="disc-hole"></div>
@@ -438,7 +467,7 @@
           <div class="sub-overlay"><span class="sub-text" id="videoSubText"></span></div>
         </div>
 
-        <!-- Auto Synced Lyrics Wrapper (with Timing Sync -0.5s/+0.5s, Search & Close) -->
+        <!-- Auto Synced Lyrics Wrapper -->
         <div id="lyricsWrapper">
           <div class="lyrics-toolbar">
             <div style="display:flex;align-items:center;gap:4px;">
@@ -456,7 +485,7 @@
           </div>
         </div>
 
-        <!-- Audio Subtitle Overlay (.srt/.vtt for audio) -->
+        <!-- Audio Subtitle Overlay -->
         <div class="sub-overlay" id="audioSubWrap"><span class="sub-text" id="audioSubText"></span></div>
       </div>
 
@@ -514,17 +543,29 @@
   <main id="view-add" class="view">
     <div class="card">
       <h3 style="color:var(--accent);">☁️ Batch Upload to GitHub Repo</h3>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Uploads clean song filenames (no timestamp numbers added).</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Uploads clean song filenames (no timestamp numbers added) & updates count immediately.</p>
       <select class="input-field" id="uploadRepoSelect"></select>
-      <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple class="input-field" />
+
+      <!-- Custom Multi-File Picker UI (Fixes WebView "No file chosen" display) -->
+      <input type="file" id="batchAudioInput" accept="audio/*,video/*" multiple style="display:none" onchange="onBatchFilesSelected(event)" />
+      <div class="file-pick-zone" onclick="document.getElementById('batchAudioInput').click()">
+        <span class="pick-btn-pill">📂 Choose Files</span>
+        <span class="pick-label-text" id="batchPickLabel">Tap to select 1 or multiple songs</span>
+      </div>
+      <div class="selected-files-preview" id="batchSelectedPreview"></div>
+
       <button class="btn-primary" id="batchUploadBtn" onclick="startBatchGitHubUpload()">⬆️ Upload Selected Files</button>
-      <div id="uploadStatusText" style="font-size:12px;color:var(--accent);margin-top:8px;"></div>
+      <div id="uploadStatusText" style="font-size:12px;color:var(--accent);margin-top:8px;font-weight:700;"></div>
     </div>
 
     <div class="card">
       <h3 style="color:var(--accent);">📱 Play Local Phone Files (Instant)</h3>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select local audio or video files from phone memory without uploading.</p>
-      <input type="file" id="localMediaInput" accept="audio/*,video/*" multiple class="input-field" onchange="loadLocalFiles(event)" />
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select multiple local audio or video files from phone memory without uploading.</p>
+      <input type="file" id="localMediaInput" accept="audio/*,video/*" multiple style="display:none" onchange="loadLocalFiles(event)" />
+      <div class="file-pick-zone" onclick="document.getElementById('localMediaInput').click()">
+        <span class="pick-btn-pill">🎵 Choose Local Files</span>
+        <span class="pick-label-text" id="localPickLabel">Tap to play local audio/video</span>
+      </div>
     </div>
   </main>
 
@@ -567,14 +608,35 @@
     </div>
   </div>
 
-  <!-- Custom In-App Lyrics Search Modal (Fixes broken prompt & wrong song match) -->
+  <!-- Per-Song 3-Dots Action Sheet Modal -->
+  <div class="modal-backdrop" id="songOptionsModal" onclick="if(event.target===this)closeModal('songOptionsModal')">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div style="min-width:0;padding-right:10px;">
+          <div id="optSongTitle" style="font-size:15px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Song Options</div>
+          <div id="optSongRepo" style="font-size:11px;color:var(--muted);">Repo</div>
+        </div>
+        <button class="v-pill" onclick="closeModal('songOptionsModal')">✕</button>
+      </div>
+
+      <button class="menu-option-btn" onclick="songMenuAction('play')">▶️ Play Now</button>
+      <button class="menu-option-btn" id="optFavBtn" onclick="songMenuAction('fav')">❤️ Toggle Favorite</button>
+      <button class="menu-option-btn" onclick="songMenuAction('playlist')">➕ Add to Custom Playlist</button>
+      <button class="menu-option-btn" onclick="songMenuAction('offline')">⬇️ Save Song Offline</button>
+      <button class="menu-option-btn" onclick="songMenuAction('rename')">✏️ Rename Song on GitHub</button>
+      <button class="menu-option-btn" onclick="songMenuAction('move')">📤 Move to Another Repo</button>
+      <button class="menu-option-btn danger" onclick="songMenuAction('delete')">🗑️ Delete from GitHub</button>
+    </div>
+  </div>
+
+  <!-- Custom In-App Lyrics Search Modal -->
   <div class="modal-backdrop" id="lyricsSearchModal" onclick="if(event.target===this)closeModal('lyricsSearchModal')">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="color:var(--accent);">🎤 Search & Pick Exact Lyrics</h3>
         <button class="v-pill" onclick="closeModal('lyricsSearchModal')">✕</button>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:4px;">Type song name + movie/artist (e.g. "Fear Song Devara" or "Inthandham Sita Ramam")</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:4px;">Type song name + movie/artist (e.g. "Fear Song Devara")</p>
       <div style="display:flex;gap:8px;margin-top:8px;">
         <input type="text" id="manualLyricsInput" class="input-field" style="margin-top:0;" placeholder="Enter song & movie name..." onkeydown="if(event.key==='Enter')executeManualLyricsSearch()" />
         <button class="btn-primary" style="width:auto;margin-top:0;padding:0 16px;" onclick="executeManualLyricsSearch()">Search</button>
@@ -617,7 +679,7 @@
       </div>
 
       <input type="text" id="ghUserInput" class="input-field" placeholder="GitHub Username (e.g. Bala11krishna)" />
-      <input type="text" id="ghReposInput" class="input-field" placeholder="Repos comma-separated (e.g. My-songs, Telugu)" />
+      <input type="text" id="ghReposInput" class="input-field" placeholder="Repos comma-separated (e.g. My-songs, My-Songs-2)" />
       <button class="btn-primary" onclick="saveGitHubConfig()">💾 Save & Sync Repositories</button>
 
       <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
@@ -658,6 +720,8 @@
   let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
   let activeRepoFilter = "ALL";
   let activePlaylistFilter = null;
+  let selectedMenuSongId = null;
+  let selectedBatchFiles = [];
 
   let currentIndex = -1;
   let currentRawFallbackUrl = "";
@@ -671,7 +735,7 @@
   let videoFitMode = "contain";
   let lyricsVisible = false;
   let parsedLyrics = [];
-  let lyricsTimeOffset = 0; // +/- seconds adjustment for slow/fast lyrics
+  let lyricsTimeOffset = 0;
   let lastSearchResults = [];
   let subtitleCues = [];
   let sleepEndTime = 0;
@@ -801,7 +865,7 @@
     t._timer = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
-  /* ================= 19. INFINITE DYNAMIC COLOR PER SONG ================= */
+  /* ================= INFINITE DYNAMIC COLOR PER SONG ================= */
   function applyDynamicSongColor(seedText) {
     let hash = 0;
     for (let i = 0; i < seedText.length; i++) {
@@ -870,19 +934,21 @@
     }
   }
 
-  /* ================= GITHUB SYNC, STORAGE METER & SONG COUNT ================= */
+  /* ================= GITHUB SYNC (WITH CACHE-BUSTER), STORAGE METER & SONG COUNT ================= */
   async function syncAllRepositories() {
     const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
+    const bust = `t=${Date.now()}`; // Prevents stale 70-song cached responses after upload
     let fetched = [];
     let repoStats = {};
+    const localOnlySongs = allSongs.filter(s => s.repo === "Local Phone");
 
     for (const repo of ghRepos) {
       try {
-        const metaRes = await fetch(`https://api.github.com/repos/${ghUser}/${repo}`, { headers });
+        const metaRes = await fetch(`https://api.github.com/repos/${ghUser}/${repo}?${bust}`, { headers, cache: "no-store" });
         const metaJson = metaRes.ok ? await metaRes.json() : {};
         const sizeKB = metaJson.size || 0;
 
-        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/`, { headers });
+        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/?${bust}`, { headers, cache: "no-store" });
         if (!res.ok) continue;
         const files = await res.json();
         let count = 0;
@@ -916,9 +982,12 @@
       } catch (e) {}
     }
 
-    if (fetched.length > 0) {
-      allSongs = fetched;
-      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs));
+    if (fetched.length > 0 || localOnlySongs.length > 0) {
+      // Merge newly uploaded tracks that might not be in stale API cache yet
+      const fetchedIds = new Set(fetched.map(s => s.id));
+      const freshUploads = allSongs.filter(s => s.justUploaded && !fetchedIds.has(s.id));
+      allSongs = [...localOnlySongs, ...freshUploads, ...fetched];
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
     }
     localStorage.setItem("vibe_repo_stats", JSON.stringify(repoStats));
     renderRepoChips();
@@ -928,10 +997,9 @@
 
   function renderRepoChips() {
     const row = document.getElementById("repoFilterChips");
-    const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
     let html = `<div class="chip ${activeRepoFilter === 'ALL' && !activePlaylistFilter ? 'active' : ''}" onclick="setRepoFilter('ALL')">All (${allSongs.length})</div>`;
     for (const r of ghRepos) {
-      const cnt = repoStats[r]?.count ?? allSongs.filter(s => s.repo === r).length;
+      const cnt = allSongs.filter(s => s.repo === r).length;
       html += `<div class="chip ${activeRepoFilter === r ? 'active' : ''}" onclick="setRepoFilter('${r}')">${r} (${cnt})</div>`;
     }
     html += `<div class="chip ${activePlaylistFilter === 'Favorites' ? 'active' : ''}" onclick="setPlaylistFilter('Favorites')">❤️ Favorites (${(playlists.Favorites || []).length})</div>`;
@@ -960,7 +1028,8 @@
     const container = document.getElementById("repoStatsContainer");
     const repoStats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
     container.innerHTML = ghRepos.map(r => {
-      const st = repoStats[r] || { sizeMB: "0.0", count: allSongs.filter(s => s.repo === r).length };
+      const liveCount = allSongs.filter(s => s.repo === r).length;
+      const st = repoStats[r] || { sizeMB: "0.0", count: liveCount };
       const used = parseFloat(st.sizeMB);
       const pct = Math.min(100, (used / 1000) * 100).toFixed(1);
       const freeMB = Math.max(0, 1000 - used).toFixed(1);
@@ -968,7 +1037,7 @@
         <div style="background:var(--bg);padding:10px;border-radius:12px;border:1px solid var(--border);">
           <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
             <span>📁 ${r}</span>
-            <span style="color:var(--accent);">${st.count} Songs</span>
+            <span style="color:var(--accent);">${liveCount} Songs</span>
           </div>
           <div style="font-size:11px;color:var(--muted);margin-top:4px;">
             Used: <b>${used} MB</b> / 1000 MB &nbsp;|&nbsp; Balance: <b>${freeMB} MB</b>
@@ -979,7 +1048,7 @@
     }).join("");
   }
 
-  /* ================= 4. NATURAL A-Z & DATE SORTING ================= */
+  /* ================= NATURAL A-Z & DATE SORTING + PER-SONG 3-DOTS MENU ================= */
   function getFilteredSortedSongs() {
     const q = document.getElementById("searchInput").value.trim().toLowerCase();
     const sortBy = document.getElementById("sortSelect").value;
@@ -1019,16 +1088,147 @@
       const isPlaying = currentSong && currentSong.id === song.id;
       const isFav = favs.has(song.id);
       const displayTitle = cleanSongDisplayName(song.fileName || song.name);
+      const escapedId = song.id.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       return `
-        <div class="song-item ${isPlaying ? 'playing' : ''}" onclick="playSongById('${song.id.replace(/'/g, "\\'")}')">
+        <div class="song-item ${isPlaying ? 'playing' : ''}" onclick="playSongById('${escapedId}')">
           <div class="song-info">
             <div class="song-name">${idx + 1}. ${displayTitle}</div>
             <div class="song-sub">${song.isVideo ? '🎬 Video' : '🎵 Audio'} • ${song.repo}</div>
           </div>
-          <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${song.id.replace(/'/g, "\\'")}')">${isFav ? '❤️' : '🤍'}</button>
+          <div class="song-actions">
+            <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${escapedId}')">${isFav ? '❤️' : '🤍'}</button>
+            <button class="icon-btn" style="width:32px;height:32px;font-size:16px;font-weight:900;" onclick="event.stopPropagation();openSongOptions('${escapedId}')" title="More Options">⋮</button>
+          </div>
         </div>
       `;
     }).join("");
+  }
+
+  /* ================= PER-SONG 3-DOTS MENU ACTIONS ================= */
+  function openSongOptions(songId) {
+    const song = allSongs.find(s => s.id === songId);
+    if (!song) return;
+    selectedMenuSongId = songId;
+    const displayTitle = cleanSongDisplayName(song.fileName || song.name);
+    document.getElementById("optSongTitle").textContent = displayTitle;
+    document.getElementById("optSongRepo").textContent = `${song.isVideo ? 'Video' : 'Audio'} • Repo: ${song.repo}`;
+
+    const isFav = (playlists.Favorites || []).includes(songId);
+    document.getElementById("optFavBtn").textContent = isFav ? "💔 Remove from Favorites" : "❤️ Add to Favorites";
+    openModal("songOptionsModal");
+  }
+
+  async function songMenuAction(action) {
+    const song = allSongs.find(s => s.id === selectedMenuSongId);
+    closeModal("songOptionsModal");
+    if (!song) return;
+
+    if (action === "play") {
+      playSongById(song.id);
+    } else if (action === "fav") {
+      toggleFavorite(song.id);
+    } else if (action === "playlist") {
+      const names = Object.keys(playlists).filter(n => n !== "Favorites");
+      const target = prompt(`Enter playlist name (Existing: ${names.join(", ") || "None"}):`);
+      if (!target || !target.trim()) return;
+      const pl = target.trim();
+      playlists[pl] = playlists[pl] || [];
+      if (!playlists[pl].includes(song.id)) playlists[pl].push(song.id);
+      localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+      showToast(`Added to "${pl}"`);
+    } else if (action === "offline") {
+      showToast("Saving offline...");
+      try {
+        const cache = await caches.open("vibe-offline-v1");
+        await cache.add(song.url);
+        showToast("✅ Saved offline!");
+      } catch (e) {
+        showToast("Failed to cache offline");
+      }
+    } else if (action === "rename") {
+      if (!ghToken) { showToast("Set GitHub Token in ⋮ Settings first!"); return; }
+      if (song.repo === "Local Phone") { showToast("Cannot rename local file here"); return; }
+      const currentClean = cleanSongDisplayName(song.fileName || song.name);
+      const newName = prompt("Enter new song name:", currentClean);
+      if (!newName || !newName.trim() || newName.trim() === currentClean) return;
+      await renameOrMoveGitHubSong(song, song.repo, newName.trim());
+    } else if (action === "move") {
+      if (!ghToken) { showToast("Set GitHub Token in ⋮ Settings first!"); return; }
+      if (song.repo === "Local Phone") { showToast("Use Upload tab for local files"); return; }
+      const otherRepos = ghRepos.filter(r => r !== song.repo);
+      const targetRepo = prompt(`Move to which repo? (${otherRepos.join(", ") || ghRepos.join(", ")})`, otherRepos[0] || "");
+      if (!targetRepo || !targetRepo.trim() || targetRepo.trim() === song.repo) return;
+      const cleanBase = cleanSongDisplayName(song.fileName || song.name);
+      await renameOrMoveGitHubSong(song, targetRepo.trim(), cleanBase);
+    } else if (action === "delete") {
+      if (!ghToken) { showToast("Set GitHub Token in ⋮ Settings first!"); return; }
+      if (song.repo === "Local Phone") {
+        allSongs = allSongs.filter(s => s.id !== song.id);
+        renderRepoChips();
+        renderSongList();
+        return;
+      }
+      if (!confirm(`Delete "${song.name}" permanently from ${song.repo}?`)) return;
+      showToast("Deleting from GitHub...");
+      try {
+        const delRes = await fetch(`https://api.github.com/repos/${ghUser}/${song.repo}/contents/${encodeURIComponent(song.fileName)}`, {
+          method: "DELETE",
+          headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ message: `Delete ${song.fileName} via VIBE`, sha: song.sha })
+        });
+        if (delRes.ok) {
+          allSongs = allSongs.filter(s => s.id !== song.id);
+          localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+          renderRepoChips();
+          renderSongList();
+          showToast("🗑️ Deleted successfully!");
+        } else {
+          showToast("❌ Delete failed (check token permissions)");
+        }
+      } catch (e) {
+        showToast("❌ Network error while deleting");
+      }
+    }
+  }
+
+  async function renameOrMoveGitHubSong(song, targetRepo, newCleanTitle) {
+    const ext = song.fileName.includes(".") ? song.fileName.substring(song.fileName.lastIndexOf(".")) : ".mp3";
+    const newFileName = `${newCleanTitle}${ext}`;
+    showToast("Updating on GitHub...");
+    try {
+      const fileRes = await fetch(song.rawUrl || song.url);
+      const blob = await fileRes.blob();
+      const b64 = await fileToBase64(blob);
+      const putRes = await fetch(`https://api.github.com/repos/${ghUser}/${targetRepo}/contents/${encodeURIComponent(newFileName)}`, {
+        method: "PUT",
+        headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Rename/Move ${newFileName}`, content: b64 })
+      });
+      if (!putRes.ok) { showToast("❌ Failed to write new file"); return; }
+      const putData = await putRes.json();
+
+      await fetch(`https://api.github.com/repos/${ghUser}/${song.repo}/contents/${encodeURIComponent(song.fileName)}`, {
+        method: "DELETE",
+        headers: { Authorization: `token ${ghToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Remove old ${song.fileName}`, sha: song.sha })
+      });
+
+      // Update local state immediately
+      song.id = `${targetRepo}/${newFileName}`;
+      song.name = newCleanTitle;
+      song.fileName = newFileName;
+      song.repo = targetRepo;
+      song.sha = putData.content?.sha || song.sha;
+      song.rawUrl = putData.content?.download_url || song.rawUrl;
+      song.url = toFastCdnUrl(ghUser, targetRepo, newFileName, song.size, song.rawUrl);
+      song.justUploaded = true;
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+      renderRepoChips();
+      renderSongList();
+      showToast("✅ Updated successfully!");
+    } catch (e) {
+      showToast("❌ Error updating file");
+    }
   }
 
   /* ================= CORE PLAYBACK, PRELOADER & RESUME ================= */
@@ -1114,7 +1314,6 @@
         activeMedia.currentTime = startTimeSec;
       }
       updateTimeUI();
-      // Re-match lyrics once exact audio duration is known!
       if (!isVideo && activeMedia.duration) {
         fetchAutoLyrics(title, activeMedia.duration);
       }
@@ -1222,7 +1421,6 @@
     document.getElementById("durTime").textContent = formatTime(dur);
     if (dur > 0) document.getElementById("seekBar").value = (cur / dur) * 100;
 
-    // Sync Lyrics with user timing offset (+ / - seconds)
     if (parsedLyrics.length > 0 && lyricsVisible) {
       const adjustedCur = cur + lyricsTimeOffset;
       let activeIdx = -1;
@@ -1272,7 +1470,7 @@
     });
   });
 
-  /* ================= 3 & 13. FIXED AUTO LYRICS, DURATION MATCH, TIMING SYNC & DISC RESTORE ================= */
+  /* ================= AUTO LYRICS, DURATION MATCH, TIMING SYNC & DISC RESTORE ================= */
   function hideLyricsAndShowDisc() {
     lyricsVisible = false;
     const lWrap = document.getElementById("lyricsWrapper");
@@ -1338,7 +1536,6 @@
     const cleanQuery = normalizeLyricQuery(rawTitle);
     lBox.innerHTML = `<div style="color:var(--muted);padding-top:32px;">🔍 Searching lyrics for "${cleanQuery}"...</div>`;
 
-    // Check saved user-picked lyrics override first
     const savedOverride = localStorage.getItem("vibe_lyr_pick_" + cleanQuery.toLowerCase());
     if (savedOverride) {
       renderLyricsContent(JSON.parse(savedOverride));
@@ -1350,7 +1547,6 @@
       const results = await res.json();
       if (Array.isArray(results) && results.length > 0) {
         lastSearchResults = results;
-        // Pick the result whose duration is closest to the playing song (+/- 7 seconds) to prevent wrong-song matches!
         let best = null;
         if (targetDurationSec > 0) {
           const durationMatches = results.filter(r => r.duration && Math.abs(r.duration - targetDurationSec) <= 7);
@@ -1391,7 +1587,6 @@
     }
   }
 
-  /* Custom In-App Lyrics Search Modal (works 100% inside Android WebView) */
   function openLyricsSearchModal() {
     const currentTitle = document.getElementById("songTitle").textContent;
     document.getElementById("manualLyricsInput").value = currentTitle !== "No Song Selected" ? normalizeLyricQuery(currentTitle) : "";
@@ -1443,7 +1638,7 @@
     showToast("Lyrics applied!");
   }
 
-  /* ================= 5. SLEEP TIMER ================= */
+  /* ================= SLEEP TIMER, SPEED & 200% AUDIO BOOST ================= */
   function setSleepTimer(minutes) {
     clearInterval(sleepInterval);
     closeModal("sleepModal");
@@ -1474,7 +1669,6 @@
     }, 1000);
   }
 
-  /* ================= 6. PLAYBACK SPEED & 200% AUDIO BOOST ================= */
   function cyclePlaybackSpeed() {
     const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
     playbackSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.length];
@@ -1495,7 +1689,7 @@
     showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
   }
 
-  /* ================= 10, 15, 17, 18. VIDEO GESTURES, LOCK, FIT/ZOOM, FULLSCREEN & SYSTEM PiP ================= */
+  /* ================= VIDEO GESTURES, LOCK, FIT/ZOOM, FULLSCREEN & SYSTEM PiP ================= */
   let lastTapTime = 0;
   document.getElementById("videoBox").addEventListener("click", (e) => {
     if (e.target.closest(".video-overlay-bar")) return;
@@ -1597,7 +1791,7 @@
     document.getElementById("miniPipBox").style.display = "none";
   }
 
-  /* ================= 16. EXTERNAL SUBTITLES (.SRT / .VTT) ================= */
+  /* ================= EXTERNAL SUBTITLES (.SRT / .VTT) ================= */
   function handleSubtitleUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -1633,14 +1827,29 @@
     return 0;
   }
 
-  /* ================= 14. BATCH MULTI-FILE GITHUB UPLOAD ================= */
+  /* ================= MULTI-FILE SELECTION & INSTANT COUNT BATCH UPLOAD ================= */
   function populateUploadRepoSelect() {
     const sel = document.getElementById("uploadRepoSelect");
     sel.innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
   }
 
+  function onBatchFilesSelected(event) {
+    selectedBatchFiles = Array.from(event.target.files || []);
+    const label = document.getElementById("batchPickLabel");
+    const preview = document.getElementById("batchSelectedPreview");
+    if (selectedBatchFiles.length === 0) {
+      label.textContent = "Tap to select 1 or multiple songs";
+      preview.style.display = "none";
+      return;
+    }
+    label.textContent = `✅ ${selectedBatchFiles.length} file${selectedBatchFiles.length > 1 ? 's' : ''} selected`;
+    label.style.color = "var(--accent)";
+    preview.style.display = "block";
+    preview.innerHTML = selectedBatchFiles.map((f, i) => `${i + 1}. ${cleanSongDisplayName(f.name)}`).join("<br>");
+  }
+
   async function startBatchGitHubUpload() {
-    const files = document.getElementById("batchAudioInput").files;
+    const files = selectedBatchFiles.length > 0 ? selectedBatchFiles : Array.from(document.getElementById("batchAudioInput").files || []);
     const repo = document.getElementById("uploadRepoSelect").value;
     const status = document.getElementById("uploadStatusText");
     if (!ghToken) {
@@ -1663,29 +1872,86 @@
       const cleanTitle = cleanSongDisplayName(file.name) || `Song_${i + 1}`;
       const cleanFileName = `${cleanTitle}${ext}`;
 
-      status.textContent = `Uploading (${i + 1}/${files.length}): ${cleanFileName}...`;
+      status.textContent = `⏳ Uploading (${i + 1}/${files.length}): ${cleanFileName}...`;
       try {
         const base64 = await fileToBase64(file);
         const safePath = encodeURIComponent(cleanFileName);
-        const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/${safePath}`, {
+        const apiUrl = `https://api.github.com/repos/${ghUser}/${repo}/contents/${safePath}`;
+
+        // Check if file already exists in repo to get its SHA (allows overwriting without 422 error)
+        let existingSha = null;
+        try {
+          const checkRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+            headers: { Authorization: `token ${ghToken}` },
+            cache: "no-store"
+          });
+          if (checkRes.ok) {
+            const checkJson = await checkRes.json();
+            existingSha = checkJson.sha;
+          }
+        } catch (e) {}
+
+        const payload = {
+          message: `Add ${cleanFileName} via VIBE`,
+          content: base64
+        };
+        if (existingSha) payload.sha = existingSha;
+
+        const res = await fetch(apiUrl, {
           method: "PUT",
           headers: {
             Authorization: `token ${ghToken}`,
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({
-            message: `Add ${cleanFileName} via VIBE`,
-            content: base64
-          })
+          body: JSON.stringify(payload)
         });
-        if (res.ok) successCount++;
-      } catch (e) {}
+
+        if (res.ok) {
+          const resJson = await res.json();
+          successCount++;
+          const rawUrl = resJson.content?.download_url || `https://raw.githubusercontent.com/${ghUser}/${repo}/main/${safePath}`;
+          const newSongObj = {
+            id: `${repo}/${cleanFileName}`,
+            name: cleanTitle,
+            fileName: cleanFileName,
+            repo: repo,
+            url: toFastCdnUrl(ghUser, repo, cleanFileName, file.size, rawUrl),
+            rawUrl: rawUrl,
+            sha: resJson.content?.sha || "",
+            size: file.size || 0,
+            addedAt: Date.now() + i,
+            isVideo: /\.(mp4|mkv|webm)$/i.test(cleanFileName),
+            justUploaded: true
+          };
+
+          // Immediately add/update in allSongs so badge jumps from 70 -> 71 instantly!
+          const existingIdx = allSongs.findIndex(s => s.id === newSongObj.id);
+          if (existingIdx !== -1) allSongs[existingIdx] = newSongObj;
+          else allSongs.unshift(newSongObj);
+
+          localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+          renderRepoChips();
+          renderSongList();
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          status.textContent = `❌ Failed (${res.status}): ${errData.message || cleanFileName}`;
+        }
+      } catch (e) {
+        status.textContent = `❌ Network error uploading ${cleanFileName}`;
+      }
     }
 
     btn.disabled = false;
-    status.textContent = `✅ Uploaded ${successCount} of ${files.length} files to ${repo}!`;
-    showToast(`Uploaded ${successCount} files`);
-    await syncAllRepositories();
+    if (successCount > 0) {
+      status.textContent = `✅ Uploaded ${successCount} of ${files.length} files to ${repo}!`;
+      showToast(`✅ ${successCount} files added (${allSongs.length} Total)`);
+      selectedBatchFiles = [];
+      document.getElementById("batchAudioInput").value = "";
+      document.getElementById("batchPickLabel").textContent = "Tap to select 1 or multiple songs";
+      document.getElementById("batchPickLabel").style.color = "var(--muted)";
+      document.getElementById("batchSelectedPreview").style.display = "none";
+      await syncAllRepositories();
+    }
   }
 
   function fileToBase64(file) {
@@ -1700,6 +1966,7 @@
   function loadLocalFiles(event) {
     const files = Array.from(event.target.files || []);
     if (files.length === 0) return;
+    document.getElementById("localPickLabel").textContent = `✅ ${files.length} local file(s) loaded`;
     files.forEach((f, i) => {
       const objUrl = URL.createObjectURL(f);
       const isVid = f.type.startsWith("video/") || /\.(mp4|mkv|webm)$/i.test(f.name);
@@ -1719,7 +1986,7 @@
     switchTab("home");
   }
 
-  /* ================= 12. PLAYLISTS & AUTO-DOWNLOAD OFFLINE ================= */
+  /* ================= PLAYLISTS & AUTO-DOWNLOAD OFFLINE ================= */
   function toggleFavorite(songId) {
     playlists.Favorites = playlists.Favorites || [];
     const idx = playlists.Favorites.indexOf(songId);
@@ -1778,7 +2045,7 @@
     showToast(`✅ ${done}/${targets.length} songs saved offline!`);
   }
 
-  /* ================= 8. SMART DUPLICATE DETECTOR & PERMANENT NUMBER STRIPPER ================= */
+  /* ================= SMART DUPLICATE DETECTOR & PERMANENT NUMBER STRIPPER ================= */
   function scanDuplicates() {
     const seen = new Map();
     const dupes = [];
