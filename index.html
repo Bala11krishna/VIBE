@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>VIBE — Ultimate Media Studio</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 
@@ -87,6 +87,7 @@
       </div>
 
       <div class="quick-tools">
+        <button class="tool-chip" id="audio8dBtn" onclick="toggle8DAudio()">🎧 8D</button>
         <button class="tool-chip" id="lyricsToggleBtn" onclick="toggleLyricsView()">🎤 Lyrics</button>
         <button class="tool-chip" id="immersiveBtn" onclick="toggleImmersiveLyrics()">🌌 Full Lyrics</button>
         <button class="tool-chip" id="speedBtn" onclick="cyclePlaybackSpeed()">⚡ 1.0x</button>
@@ -361,6 +362,6 @@
   <audio id="audioPlayer" crossorigin="anonymous" preload="metadata"></audio>
   <audio id="nextPreloader" preload="auto" style="display:none;"></audio>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
