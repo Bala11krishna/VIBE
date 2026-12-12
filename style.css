@@ -194,8 +194,8 @@ body.in-system-pip #videoPlayer {
 }
 
 .disc {
-  position: relative; width: 128px; height: 128px; border-radius: 50%;
-  background: conic-gradient(from 0deg, #101722, var(--accent-soft), #101722, var(--accent-soft), #101722);
+  position: relative; width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle, var(--surface-2) 38%, #070B12 100%);
   border: 3px solid var(--accent);
   box-shadow: 0 0 var(--pulse-spread) var(--accent-glow);
   display: flex; align-items: center; justify-content: center;
@@ -204,8 +204,14 @@ body.in-system-pip #videoPlayer {
   z-index: 2;
 }
 .disc.playing { animation-play-state: running; }
-.disc-logo { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: var(--bg); }
-.disc-hole { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
+.disc-logo {
+  width: 108px; height: 108px; border-radius: 50%;
+  object-fit: cover; display: block !important;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 14px var(--accent-glow);
+  background: #06090E;
+}
+.disc-hole { display: none; }
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
 .buffer-badge {
