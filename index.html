@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>VIBE — Ultimate Media Studio</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
     <div class="search-wrap">
       <div class="search-box">
         <span>🔍</span>
-        <input type="text" id="searchInput" placeholder="Search songs, repos, or artists..." oninput="renderSongList()" />
+        <input type="text" id="searchInput" placeholder="Search songs, movies, singers, directors, year..." oninput="renderSongList()" />
       </div>
     </div>
 
@@ -219,6 +219,7 @@
         <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
       <button class="menu-option-btn" onclick="songMenuAction('play')">▶️ Play Now</button>
+      <button class="menu-option-btn" style="border-color:var(--accent);color:var(--accent);" onclick="songMenuAction('details')">ℹ️ Song Details (Movie, Singer, Director, Year)</button>
       <button class="menu-option-btn" style="border-color:var(--accent);color:var(--accent);" onclick="songMenuAction('upload_lyrics')">📝 Upload Lyrics (.lrc / .srt / .txt) to GitHub</button>
       <button class="menu-option-btn" id="optFavBtn" onclick="songMenuAction('fav')">❤️ Toggle Favorite</button>
       <button class="menu-option-btn" onclick="songMenuAction('playlist')">➕ Add to Custom Playlist</button>
@@ -229,20 +230,54 @@
     </div>
   </div>
 
-  <!-- Custom In-App Lyrics Search Modal -->
+  <!-- Song Metadata Details Modal -->
+  <div class="modal-backdrop" id="songDetailsModal" onclick="if(event.target===this)closeAllModals()">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="color:var(--accent);">ℹ️ Song & Movie Details</h3>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:6px;">Adding Movie, Singer, Director & Year improves automatic multi-source lyrics search and filtering.</p>
+
+      <label style="font-size:11px;color:var(--muted);font-weight:700;display:block;margin-top:8px;">🎵 Song Name</label>
+      <input type="text" id="detSongName" class="input-field" style="margin-top:4px;" placeholder="e.g. Maate Vinadhuga" />
+
+      <label style="font-size:11px;color:var(--muted);font-weight:700;display:block;margin-top:8px;">🎬 Movie / Album Name</label>
+      <input type="text" id="detMovieName" class="input-field" style="margin-top:4px;" placeholder="e.g. Taxiwaala" />
+
+      <label style="font-size:11px;color:var(--muted);font-weight:700;display:block;margin-top:8px;">🎤 Song Singer(s)</label>
+      <input type="text" id="detSingerName" class="input-field" style="margin-top:4px;" placeholder="e.g. Sid Sriram" />
+
+      <label style="font-size:11px;color:var(--muted);font-weight:700;display:block;margin-top:8px;">🎥 Movie Director</label>
+      <input type="text" id="detDirectorName" class="input-field" style="margin-top:4px;" placeholder="e.g. Rahul Sankrityan" />
+
+      <label style="font-size:11px;color:var(--muted);font-weight:700;display:block;margin-top:8px;">📅 Movie Year</label>
+      <input type="text" id="detMovieYear" inputmode="numeric" class="input-field" style="margin-top:4px;" placeholder="e.g. 2018" />
+
+      <button class="btn-primary" onclick="saveSongDetails()">💾 Save Details & Search Lyrics</button>
+    </div>
+  </div>
+
+  <!-- Custom In-App Multi-Source Lyrics Search & Paste Modal -->
   <div class="modal-backdrop" id="lyricsSearchModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="color:var(--accent);">🎤 Search & Pick Exact Lyrics</h3>
+        <h3 style="color:var(--accent);">🎤 Multi-Source Lyrics Finder</h3>
         <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:4px;">Type song name + movie/artist (e.g. "Maate Vinadhuga Taxiwaala")</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:4px;">Searches LRCLIB + Lyrics.ovh, or paste lyrics directly to save on GitHub.</p>
       <div style="display:flex;gap:8px;margin-top:8px;">
-        <input type="text" id="manualLyricsInput" class="input-field" style="margin-top:0;" placeholder="Enter song & movie name..." onkeydown="if(event.key==='Enter')executeManualLyricsSearch()" />
+        <input type="text" id="manualLyricsInput" class="input-field" style="margin-top:0;" placeholder="Song name + Movie / Singer..." onkeydown="if(event.key==='Enter')executeManualLyricsSearch()" />
         <button class="btn-primary" style="width:auto;margin-top:0;padding:0 16px;" onclick="executeManualLyricsSearch()">Search</button>
       </div>
-      <div style="margin-top:8px;">
-        <button class="btn-secondary" style="margin-top:0;border-color:var(--accent);color:var(--accent);" onclick="closeAllModals();triggerUploadLyricsForCurrentSong()">📝 Or Upload Custom .lrc / .srt File to GitHub</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+        <button class="btn-secondary" style="margin-top:0;" onclick="openExternalGoogleLyrics()">🌐 Google Lyrics</button>
+        <button class="btn-secondary" style="margin-top:0;border-color:var(--accent);color:var(--accent);" onclick="closeAllModals();triggerUploadLyricsForCurrentSong()">⬆️ Upload .LRC</button>
+      </div>
+      <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;">📋 Quick Paste Lyrics (Saves directly to GitHub .lrc):</div>
+        <textarea id="pasteLyricsArea" class="input-field" rows="3" placeholder="Paste copied lyrics or .lrc text here..."></textarea>
+        <button class="btn-primary" style="margin-top:6px;" onclick="savePastedLyricsToGitHub()">💾 Save Pasted Lyrics to GitHub</button>
       </div>
       <div id="lyricsCandidateList" style="margin-top:10px;"></div>
     </div>
@@ -326,6 +361,6 @@
   <audio id="audioPlayer" crossorigin="anonymous" preload="metadata"></audio>
   <audio id="nextPreloader" preload="auto" style="display:none;"></audio>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
