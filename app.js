@@ -198,57 +198,70 @@ async function saveSelectedReposAndSync() {
   showToast(`✅ Synced ${allSongs.length} songs!`);
 }
 
- const DEFAULT_DISC_ART = "data:image/svg+xml;utf8," + encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="50%" r="58%">
-      <stop offset="0%" stop-color="#2c115e"/>
-      <stop offset="55%" stop-color="#140736"/>
-      <stop offset="100%" stop-color="#070316"/>
-    </radialGradient>
-    <linearGradient id="dotsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ec4899"/>
-      <stop offset="50%" stop-color="#a855f7"/>
-      <stop offset="100%" stop-color="#3b82f6"/>
-    </linearGradient>
-  </defs>
-  <rect width="240" height="240" fill="url(#bg)"/>
-  <circle cx="120" cy="120" r="68" fill="none" stroke="url(#dotsGrad)" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.75"/>
-  <circle cx="120" cy="120" r="82" fill="none" stroke="url(#dotsGrad)" stroke-width="4.5" stroke-dasharray="3.5 7.5" opacity="0.9"/>
-  <circle cx="120" cy="120" r="95" fill="none" stroke="#3b82f6" stroke-width="3" stroke-dasharray="2 8" opacity="0.6"/>
-  <text x="112" y="24" fill="#f5d0fe" font-size="14">♪</text>
-  <text x="166" y="36" fill="#fbcfe8" font-size="16">♫</text>
-  <text x="200" y="78" fill="#e9d5ff" font-size="14">♪</text>
-  <text x="208" y="130" fill="#fbcfe8" font-size="15">♫</text>
-  <text x="188" y="182" fill="#fde68a" font-size="16">♪</text>
-  <text x="144" y="216" fill="#fbcfe8" font-size="17">♫</text>
-  <text x="88" y="220" fill="#e9d5ff" font-size="14">♪</text>
-  <text x="42" y="198" fill="#fde68a" font-size="16">♫</text>
-  <text x="16" y="152" fill="#fbcfe8" font-size="15">♪</text>
-  <text x="16" y="94" fill="#e9d5ff" font-size="17">𝄞</text>
-  <text x="48" y="44" fill="#fbcfe8" font-size="14">♫</text>
+
+
+ function buildDynamicDiscSvg(accentCol = "#00e676") {
+  return "data:image/svg+xml;utf8," + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
+  <circle cx="130" cy="130" r="76" fill="none" stroke="${accentCol}" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.65"/>
+  <circle cx="130" cy="130" r="92" fill="none" stroke="${accentCol}" stroke-width="4.5" stroke-dasharray="3.5 8" opacity="0.88"/>
+  <circle cx="130" cy="130" r="108" fill="none" stroke="${accentCol}" stroke-width="3" stroke-dasharray="2 9" opacity="0.5"/>
+  <text x="122" y="22" fill="${accentCol}" font-size="15">♪</text>
+  <text x="184" y="36" fill="${accentCol}" font-size="17">♫</text>
+  <text x="224" y="84" fill="${accentCol}" font-size="15">♪</text>
+  <text x="232" y="142" fill="${accentCol}" font-size="16">♫</text>
+  <text x="208" y="200" fill="${accentCol}" font-size="17">♪</text>
+  <text x="158" y="238" fill="${accentCol}" font-size="18">♫</text>
+  <text x="94" y="242" fill="${accentCol}" font-size="15">♪</text>
+  <text x="44" y="216" fill="${accentCol}" font-size="17">♫</text>
+  <text x="14" y="164" fill="${accentCol}" font-size="16">♪</text>
+  <text x="14" y="100" fill="${accentCol}" font-size="18">𝄞</text>
+  <text x="48" y="44" fill="${accentCol}" font-size="15">♫</text>
 </svg>
 `);
+}
 
+function buildDynamicLogoSvg(accentCol = "#00e676") {
+  return "data:image/svg+xml;utf8," + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect width="200" height="200" rx="100" fill="#06090e"/>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="${accentCol}" stroke-width="9" opacity="0.35"/>
+  <circle cx="100" cy="100" r="54" fill="none" stroke="${accentCol}" stroke-width="11"/>
+  <circle cx="100" cy="100" r="32" fill="none" stroke="${accentCol}" stroke-width="10"/>
+  <circle cx="100" cy="100" r="12" fill="${accentCol}"/>
+</svg>
+`);
+}
+
+function getCurrentAccentColor() {
+  const val = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  return val || "#00e676";
+}
+
+/* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function applySavedLogo() {
   const customSrc = localStorage.getItem("vibe_custom_logo");
-  const baseSrc = customSrc || "logo.png";
+  const accentCol = getCurrentAccentColor();
+  const dynamicLogo = buildDynamicLogoSvg(accentCol);
+  const dynamicDisc = buildDynamicDiscSvg(accentCol);
+  const logoSrc = customSrc || dynamicLogo;
+
   if ($("headerLogoImg")) {
     $("headerLogoImg").style.display = "block";
-    $("headerLogoImg").src = baseSrc;
+    $("headerLogoImg").src = logoSrc;
   }
   if ($("miniPlayerThumb")) {
     $("miniPlayerThumb").style.display = "block";
-    $("miniPlayerThumb").src = baseSrc;
+    $("miniPlayerThumb").src = logoSrc;
   }
   if ($("discSpinner")) {
-    $("discSpinner").style.backgroundImage = `url("${DEFAULT_DISC_ART}")`;
+    $("discSpinner").style.backgroundImage = `url("${dynamicDisc}")`;
     $("discSpinner").style.backgroundSize = "cover";
     $("discSpinner").style.backgroundPosition = "center";
   }
   if ($("discLogoImg")) {
     $("discLogoImg").style.display = "block";
-    $("discLogoImg").src = baseSrc;
+    $("discLogoImg").src = logoSrc;
   }
 }
 
@@ -399,6 +412,7 @@ function applyDynamicSongColor(seed) {
   r.style.setProperty("--accent-soft", `hsla(${hue.toFixed(1)}, 88%, 56%, 0.15)`);
   r.style.setProperty("--accent-glow", `hsla(${hue.toFixed(1)}, 88%, 56%, 0.38)`);
   r.style.setProperty("--bg", `hsl(${hue.toFixed(1)}, 28%, 5%)`);
+  applySavedLogo();
 }
 
 /* ================= NAVIGATION, MINI PLAYER & MODALS ================= */
