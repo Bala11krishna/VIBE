@@ -21,6 +21,8 @@ let currentIndex = -1, currentRawFallbackUrl = "";
 var isVideoMode = false;
 let isShuffle = false, shuffleHistory = new Set(), isRepeat = false;
 let playbackSpeed = 1.0, audioBoostLevel = 1.0, is8DAudio = false, videoLocked = false, videoFitMode = "contain";
+let d8SpeedVal = parseFloat(localStorage.getItem("vibe_8d_speed") || "2.0");
+let d8DepthVal = parseFloat(localStorage.getItem("vibe_8d_depth") || "80");
 let lyricsVisible = false, parsedLyrics = [], currentRawLyricsText = "", lyricsTimeOffset = 0;
 let lastSearchResults = [], subtitleCues = [], sleepEndTime = 0, sleepInterval = null, lastTrackHue = -1;
 
@@ -190,7 +192,7 @@ async function saveSelectedReposAndSync() {
   showToast(`✅ Synced ${allSongs.length} songs!`);
 }
 
-/* ================= LOGO, WEB AUDIO BOOST + 8D PANNER & DYNAMIC THEME ================= */
+/* ================= LOGO, COUPLED 8D & AUDIO-REACTIVE DISC PULSE ================= */
 function applySavedLogo() {
   const src = localStorage.getItem("vibe_custom_logo") || "logo.png";
   ["headerLogoImg", "discLogoImg", "miniPlayerThumb"].forEach(id => {
@@ -208,7 +210,37 @@ function changeCustomLogo(e) {
 function resetCustomLogo() { localStorage.removeItem("vibe_custom_logo"); applySavedLogo(); showToast("Reset to default logo.png"); }
 applySavedLogo();
 
-let audioCtx = null, gainNode = null, pannerNode = null, audioSrcDone = false, videoSrcDone = false, panTimer = null, panAngle = 0;
+let audioCtx = null, gainNode = null, pannerNode = null, analyserNode = null, freqData = null;
+let audioSrcDone = false, videoSrcDone = false, panTimer = null, panAngle = 0, pulseTimer = null, pulsePhase = 0;
+
+function sync8DInputsUI() {
+  if ($("d8SpeedBox")) $("d8SpeedBox").value = d8SpeedVal.toFixed(1);
+  if ($("d8DepthBox")) $("d8DepthBox").value = Math.round(d8DepthVal);
+  localStorage.setItem("vibe_8d_speed", String(d8SpeedVal));
+  localStorage.setItem("vibe_8d_depth", String(d8DepthVal));
+}
+
+// Changing Depth auto-calculates Speed proportionally
+function on8DDepthInput(raw) {
+  const d = Math.max(10, Math.min(100, parseFloat(raw) || 10));
+  d8DepthVal = d;
+  d8SpeedVal = Math.round(((110 - d) / 100) * 6.0 * 10) / 10;
+  d8SpeedVal = Math.max(0.4, Math.min(10.0, d8SpeedVal));
+  if ($("d8SpeedBox")) $("d8SpeedBox").value = d8SpeedVal.toFixed(1);
+  localStorage.setItem("vibe_8d_speed", String(d8SpeedVal));
+  localStorage.setItem("vibe_8d_depth", String(d8DepthVal));
+}
+
+// Changing Speed auto-calculates Depth proportionally
+function on8DSpeedInput(raw) {
+  const sp = Math.max(0.2, Math.min(10.0, parseFloat(raw) || 0.2));
+  d8SpeedVal = sp;
+  const computedDepth = Math.round(100 - ((sp - 0.2) / 9.8) * 80);
+  d8DepthVal = Math.max(15, Math.min(100, computedDepth));
+  if ($("d8DepthBox")) $("d8DepthBox").value = Math.round(d8DepthVal);
+  localStorage.setItem("vibe_8d_speed", String(d8SpeedVal));
+  localStorage.setItem("vibe_8d_depth", String(d8DepthVal));
+}
 
 function ensureAudioBoost(el) {
   try {
@@ -217,14 +249,19 @@ function ensureAudioBoost(el) {
       audioCtx = new AC();
       gainNode = audioCtx.createGain();
       gainNode.gain.value = audioBoostLevel;
+      analyserNode = audioCtx.createAnalyser();
+      analyserNode.fftSize = 128;
+      freqData = new Uint8Array(analyserNode.frequencyBinCount);
+
       if (typeof audioCtx.createStereoPanner === "function") {
         pannerNode = audioCtx.createStereoPanner();
         pannerNode.pan.value = 0;
         gainNode.connect(pannerNode);
-        pannerNode.connect(audioCtx.destination);
+        pannerNode.connect(analyserNode);
       } else {
-        gainNode.connect(audioCtx.destination);
+        gainNode.connect(analyserNode);
       }
+      analyserNode.connect(audioCtx.destination);
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     if (el === audioEl && !audioSrcDone) { audioCtx.createMediaElementSource(audioEl).connect(gainNode); audioSrcDone = true; }
@@ -241,10 +278,12 @@ function update8DPannerLoop() {
   panTimer = setInterval(() => {
     if (!is8DAudio || !pannerNode) return;
     if (!activeMedia.paused) {
-      panAngle = (panAngle + 0.035) % (Math.PI * 2);
-      pannerNode.pan.value = Math.sin(panAngle) * 0.85;
+      const step = 0.012 * d8SpeedVal;
+      const depthNorm = d8DepthVal / 100;
+      panAngle = (panAngle + step) % (Math.PI * 2);
+      pannerNode.pan.value = Math.sin(panAngle) * depthNorm;
     }
-  }, 40);
+  }, 35);
 }
 
 function toggle8DAudio() {
@@ -252,8 +291,41 @@ function toggle8DAudio() {
   ensureAudioBoost(activeMedia);
   update8DPannerLoop();
   $("audio8dBtn").classList.toggle("on", is8DAudio);
-  showToast(is8DAudio ? "🎧 8D Audio ON (Use earphones)" : "🎧 8D Audio OFF");
+  showToast(is8DAudio ? `🎧 8D ON (Speed ${d8SpeedVal.toFixed(1)} • Depth ${Math.round(d8DepthVal)}%)` : "🎧 8D Audio OFF");
 }
+
+function startDiscPulseLoop() {
+  clearInterval(pulseTimer);
+  const root = document.documentElement;
+  const wrap = $("discVisual");
+  pulseTimer = setInterval(() => {
+    const playing = !activeMedia.paused && !isVideoMode;
+    wrap.classList.toggle("active-beat", playing);
+    if (!playing) {
+      root.style.setProperty("--pulse-scale", "1");
+      root.style.setProperty("--pulse-spread", "24px");
+      return;
+    }
+    let energy = 0;
+    if (analyserNode && freqData) {
+      try {
+        analyserNode.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 16; i++) sum += freqData[i];
+        energy = sum / (16 * 255);
+      } catch (e) {}
+    }
+    pulsePhase = (pulsePhase + 0.14) % (Math.PI * 2);
+    const wave = energy > 0.03 ? energy : (0.35 + 0.35 * Math.abs(Math.sin(pulsePhase)));
+    const scale = (1 + wave * 0.22).toFixed(3);
+    const spread = Math.round(22 + wave * 28) + "px";
+    const spikeDeg = Math.round((pulsePhase * 180) / Math.PI) + "deg";
+    root.style.setProperty("--pulse-scale", scale);
+    root.style.setProperty("--pulse-spread", spread);
+    root.style.setProperty("--spike-angle", spikeDeg);
+  }, 55);
+}
+startDiscPulseLoop();
 
 function applyDynamicSongColor(seed) {
   let hash = 0;
@@ -290,6 +362,7 @@ function switchTab(tab, fromPop = false) {
 function openModal(id) {
   if (id === "settingsModal") {
     $("ghUserInput").value = ghUser;
+    sync8DInputsUI();
     refreshTokenLockUI();
     renderRepoChecklist();
     discoverSongRepos(false);
@@ -1002,7 +1075,8 @@ function togglePlay() {
 function setPlayIcons(p) {
   $("playBtn").textContent = p ? "⏸" : "▶";
   $("miniPlayBtn").textContent = p ? "⏸" : "▶";
-  $("discVisual").classList.toggle("playing", p);
+  $("discSpinner").classList.toggle("playing", p);
+  $("discVisual").classList.toggle("active-beat", p && !isVideoMode);
   $("miniPlayerThumb").classList.toggle("playing", p);
 }
 
@@ -1050,7 +1124,8 @@ function updateTimeUI() {
 
 [audioEl, videoEl].forEach(el => {
   el.addEventListener("waiting", () => $("bufferBadge").classList.add("show"));
-  el.addEventListener("playing", () => $("bufferBadge").classList.remove("show"));
+  el.addEventListener("playing", () => { $("bufferBadge").classList.remove("show"); setPlayIcons(true); });
+  el.addEventListener("pause", () => setPlayIcons(false));
   el.addEventListener("canplay", () => $("bufferBadge").classList.remove("show"));
   el.addEventListener("error", () => switchToRawFallback());
   el.addEventListener("timeupdate", updateTimeUI);
@@ -1237,6 +1312,7 @@ async function autoRenameMessySongs() {
 
 /* ================= BOOT & RESUME ================= */
 (async function init() {
+  sync8DInputsUI();
   renderRepoChips(); renderSongList();
   await discoverSongRepos(false);
   await syncAllRepositories();
