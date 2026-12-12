@@ -30,6 +30,7 @@ const audioEl = $("audioPlayer");
 const videoEl = $("videoPlayer");
 const nextPreloader = $("nextPreloader");
 var activeMedia = audioEl;
+window.videoPlayer = videoEl;
 
 const sanitizeRepoName = raw => raw.trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
 const sameRepo = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
@@ -257,7 +258,8 @@ function on8DSpeedInput(raw) {
   localStorage.setItem("vibe_8d_depth", String(d8DepthVal));
 }
 
-function ensureAudioBoost(el) {
+function ensureAudioBoost(el, allowCapture = true) {
+  if (!allowCapture) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -296,7 +298,7 @@ function update8DPannerLoop() {
 
 function toggle8DAudio() {
   is8DAudio = !is8DAudio;
-  ensureAudioBoost(activeMedia);
+  ensureAudioBoost(activeMedia, true);
   update8DPannerLoop();
   $("audio8dBtn").classList.toggle("on", is8DAudio);
   showToast(is8DAudio ? `🎧 8D ON (Speed ${d8SpeedVal.toFixed(1)} • Depth ${Math.round(d8DepthVal)}%)` : "🎧 8D Audio OFF");
@@ -1017,7 +1019,7 @@ async function selectLyricCandidate(i) {
   else showToast("Lyrics applied!");
 }
 
-/* ================= PLAYBACK, VIDEO, UPLOAD & PLAYLISTS ================= */
+/* ================= PLAYBACK, VIDEO, PIP & EXTERNAL STREAM ================= */
 function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (i !== -1) playAtIndex(i); }
 
 async function playAtIndex(idx, startSec = 0) {
@@ -1033,49 +1035,84 @@ async function playAtIndex(idx, startSec = 0) {
 
   let url = s.url;
   try { const hit = await (await caches.open("vibe-offline-v1")).match(s.url); if (hit) url = URL.createObjectURL(await hit.blob()); } catch (e) {}
-  setupMediaMode(s.isVideo, url, title, startSec, s);
+  setupMediaMode(s.isVideo, url, title, startSec, s, !s.isVideo);
   renderSongList(); updateBottomMiniPlayer();
   if (allSongs.length > 1) { const nx = allSongs[(idx + 1) % allSongs.length]; if (nx && !nx.isVideo) nextPreloader.src = nx.url; }
 }
 
-function setupMediaMode(isVid, url, title, startSec = 0, songObj = null) {
-  audioEl.pause(); videoEl.pause(); isVideoMode = isVid;
+function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAudioGraph = true) {
+  audioEl.pause(); videoEl.pause();
+  window.isVideoMode = isVid;
+  isVideoMode = isVid;
   $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
+
   if (isVid) {
-    $("discVisual").style.display = "none"; $("lyricsWrapper").style.display = "none"; $("lyricsWrapper").classList.remove("immersive");
-    $("videoBox").style.display = "block"; activeMedia = videoEl;
+    $("discVisual").style.display = "none";
+    $("lyricsWrapper").style.display = "none";
+    $("lyricsWrapper").classList.remove("immersive");
+    $("videoBox").style.display = "block";
+    window.activeMedia = videoEl;
+    activeMedia = videoEl;
+    videoEl.muted = false;
+    videoEl.volume = 1.0;
+    videoEl.controls = !videoLocked;
   } else {
     $("videoBox").style.display = "none";
     $("discVisual").style.display = lyricsVisible ? "none" : "flex";
     $("lyricsWrapper").style.display = lyricsVisible ? "flex" : "none";
+    window.activeMedia = audioEl;
     activeMedia = audioEl;
+    audioEl.muted = false;
+    audioEl.volume = 1.0;
   }
+
   $("bufferBadge").classList.add("show");
-  activeMedia.src = url; activeMedia.playbackRate = playbackSpeed; ensureAudioBoost(activeMedia);
+  activeMedia.src = url;
+  activeMedia.playbackRate = playbackSpeed;
+  if (allowAudioGraph) ensureAudioBoost(activeMedia, true);
 
   let lyrDone = false;
   const loadLyr = d => { if (!lyrDone && !isVid) { lyrDone = true; fetchAutoLyrics(title, d, songObj); } };
   activeMedia.onloadedmetadata = () => {
     if (startSec > 0 && startSec < activeMedia.duration - 2) activeMedia.currentTime = startSec;
+    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
     updateTimeUI(); loadLyr(activeMedia.duration || 0);
   };
-  activeMedia.play()?.then(() => { setPlayIcons(true); loadLyr(activeMedia.duration || 0); }).catch(e => { if (e?.name !== "AbortError") setPlayIcons(false); });
+  activeMedia.play()?.then(() => {
+    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
+    setPlayIcons(true); loadLyr(activeMedia.duration || 0);
+  }).catch(e => { if (e?.name !== "AbortError") setPlayIcons(false); });
 }
 
 window.playExternalStream = function(url, name, mime) {
-  const isVid = (mime && mime.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi)$/i.test(name);
+  const isVid = (mime && mime.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi|3gp)$/i.test(name);
   const title = cleanSongDisplayName(name);
-  currentRawFallbackUrl = ""; applyDynamicSongColor(title + Date.now());
-  $("songTitle").textContent = title; $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
-  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = "Local Stream";
-  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name, repo: "Local Phone" });
+  currentRawFallbackUrl = "";
+  applyDynamicSongColor(title + Date.now());
+  $("songTitle").textContent = title;
+  $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
+  $("miniPlayerTitle").textContent = title;
+  $("miniPlayerSub").textContent = "File Manager";
+  // Do not route external File Manager streams through AudioContext capture so audio never mutes
+  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name, repo: "Local Phone" }, false);
+  if (isVid) {
+    videoEl.muted = false;
+    videoEl.volume = 1.0;
+  }
   updateBottomMiniPlayer();
 };
 
 function togglePlay() {
   if (!activeMedia.src) return allSongs.length ? playAtIndex(0) : null;
-  if (activeMedia.paused) { ensureAudioBoost(activeMedia); activeMedia.play().catch(() => {}); setPlayIcons(true); }
-  else { activeMedia.pause(); setPlayIcons(false); }
+  if (activeMedia.paused) {
+    if (!isVideoMode) ensureAudioBoost(activeMedia, true);
+    if (isVideoMode) { videoEl.muted = false; videoEl.volume = 1.0; }
+    activeMedia.play().catch(() => {});
+    setPlayIcons(true);
+  } else {
+    activeMedia.pause();
+    setPlayIcons(false);
+  }
 }
 
 function setPlayIcons(p) {
@@ -1130,8 +1167,14 @@ function updateTimeUI() {
 
 [audioEl, videoEl].forEach(el => {
   el.addEventListener("waiting", () => $("bufferBadge").classList.add("show"));
-  el.addEventListener("playing", () => { $("bufferBadge").classList.remove("show"); setPlayIcons(true); });
-  el.addEventListener("pause", () => setPlayIcons(false));
+  el.addEventListener("playing", () => {
+    $("bufferBadge").classList.remove("show");
+    if (el === videoEl) { videoEl.muted = false; videoEl.volume = 1.0; }
+    setPlayIcons(true);
+  });
+  el.addEventListener("pause", () => {
+    if (!document.body.classList.contains("in-system-pip")) setPlayIcons(false);
+  });
   el.addEventListener("canplay", () => $("bufferBadge").classList.remove("show"));
   el.addEventListener("error", () => switchToRawFallback());
   el.addEventListener("timeupdate", updateTimeUI);
@@ -1159,7 +1202,7 @@ function cyclePlaybackSpeed() {
 function cycleAudioBoost() {
   const l = [1.0, 1.5, 2.0];
   audioBoostLevel = l[(l.indexOf(audioBoostLevel) + 1) % l.length];
-  ensureAudioBoost(activeMedia); if (gainNode) gainNode.gain.value = audioBoostLevel;
+  ensureAudioBoost(activeMedia, true); if (gainNode) gainNode.gain.value = audioBoostLevel;
   $("boostBtn").textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`; $("boostBtn").classList.toggle("on", audioBoostLevel > 1.0);
   showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
 }
@@ -1195,8 +1238,27 @@ async function toggleVideoFullscreen() {
     else { if (document.fullscreenElement) await document.exitFullscreen(); screen.orientation?.unlock?.(); }
   } catch (e) {}
 }
-window.onNativePiPChanged = p => { document.body.classList.toggle("in-system-pip", !!p); updateBottomMiniPlayer(); if (p && isVideoMode && videoEl.paused) videoEl.play().catch(() => {}); };
-function triggerSystemPiP() { window.AndroidVibe?.enterPiP ? window.AndroidVibe.enterPiP() : videoEl.requestPictureInPicture?.().catch(() => {}); }
+
+window.onNativePiPChanged = p => {
+  document.body.classList.toggle("in-system-pip", !!p);
+  if (isVideoMode) {
+    if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
+    $("videoBox").style.display = "block";
+    $("discVisual").style.display = "none";
+    videoEl.muted = false;
+    videoEl.volume = 1.0;
+    if (videoEl.src && videoEl.paused) {
+      videoEl.play().then(() => setPlayIcons(true)).catch(() => {});
+    }
+  }
+  updateBottomMiniPlayer();
+};
+
+function triggerSystemPiP() {
+  if (window.AndroidVibe?.enterPiP) window.AndroidVibe.enterPiP();
+  else videoEl.requestPictureInPicture?.().catch(() => {});
+}
+
 function checkMiniPipVisibility() {
   const show = isVideoMode && !videoEl.paused && !$("videoBox").classList.contains("fullscreen-mode") && !document.body.classList.contains("in-system-pip") && (window.scrollY > 260 || activeTab !== "home");
   $("miniPipBox").style.display = show ? "block" : "none";
