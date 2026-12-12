@@ -1,1 +1,1092 @@
 
+/* ================= STATE & HELPERS ================= */
+const $ = id => document.getElementById(id);
+const DEFAULT_USER = "Bala11krishna";
+const DEFAULT_REPOS = ["My-songs", "My-Songs-2"];
+
+let ghToken = localStorage.getItem("vibe_gh_token") || "";
+let ghUser = localStorage.getItem("vibe_gh_user") || DEFAULT_USER;
+let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS))
+  .map(r => r.trim().replace(/\s+/g, "-")).filter(Boolean);
+let discoveredSongRepos = JSON.parse(localStorage.getItem("vibe_discovered_repos") || JSON.stringify(ghRepos));
+let tokenLockPin = localStorage.getItem("vibe_token_pin") || "";
+
+let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
+let repoLyricsMap = JSON.parse(localStorage.getItem("vibe_repo_lyrics_map") || "{}");
+let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
+let activeTab = "home", activeRepoFilter = "ALL", activePlaylistFilter = null;
+let selectedMenuSongId = null, targetLyricsUploadSong = null, selectedBatchFiles = [];
+
+let currentIndex = -1, currentRawFallbackUrl = "";
+var isVideoMode = false;
+let isShuffle = false, shuffleHistory = new Set(), isRepeat = false;
+let playbackSpeed = 1.0, audioBoostLevel = 1.0, videoLocked = false, videoFitMode = "contain";
+let lyricsVisible = false, parsedLyrics = [], currentRawLyricsText = "", lyricsTimeOffset = 0;
+let lastSearchResults = [], subtitleCues = [], sleepEndTime = 0, sleepInterval = null, lastTrackHue = -1;
+
+const audioEl = $("audioPlayer");
+const videoEl = $("videoPlayer");
+const nextPreloader = $("nextPreloader");
+var activeMedia = audioEl;
+
+const sanitizeRepoName = raw => raw.trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
+const sameRepo = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
+const ghHeaders = (json = false) => {
+  const h = {};
+  if (ghToken) h.Authorization = `token ${ghToken}`;
+  if (json) h["Content-Type"] = "application/json";
+  return h;
+};
+
+function songHasLyricsFile(repoName, cleanTitle) {
+  if (!repoName || !cleanTitle) return false;
+  const key = `${repoName.toLowerCase()}/${cleanTitle.toLowerCase()}`;
+  const localKey = `vibe_custom_lrc_${repoName.toLowerCase()}_${cleanTitle.toLowerCase()}`;
+  return !!repoLyricsMap[key] || !!localStorage.getItem(localKey);
+}
+
+function cleanSongDisplayName(raw) {
+  return raw.replace(/\.[^/.]+$/, "").replace(/^\d{8,16}[\s_-]*/g, "")
+    .replace(/\[.*?\]|\(.*?kbps.*?\)/gi, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  bytes.forEach(b => (bin += String.fromCharCode(b)));
+  return btoa(bin);
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+/* ================= ANDROID EDGE-SWIPE BACK NAVIGATION ================= */
+window.handleNativeBack = function() {
+  if (document.querySelector(".modal-backdrop.open")) { closeAllModals(); return true; }
+  if ($("videoBox").classList.contains("fullscreen-mode")) { toggleVideoFullscreen(); return true; }
+  if ($("lyricsWrapper").classList.contains("immersive")) {
+    $("lyricsWrapper").classList.remove("immersive");
+    $("immersiveBtn").classList.remove("on");
+    return true;
+  }
+  if (activeTab !== "home") { switchTab("home", true); return true; }
+  if (activeRepoFilter !== "ALL" || activePlaylistFilter) { setRepoFilter("ALL"); return true; }
+  return false;
+};
+window.addEventListener("popstate", () => window.handleNativeBack());
+function pushNavHistoryState(tag) { try { history.pushState({ vibeState: tag }, "", "#" + tag); } catch (e) {} }
+
+/* ================= TOKEN-ONLY PIN LOCK & HIDE ================= */
+function refreshTokenLockUI(forceLocked) {
+  const locked = forceLocked !== undefined ? forceLocked : (!!tokenLockPin && !!ghToken);
+  $("tokenUnlockedSection").style.display = locked ? "none" : "block";
+  $("tokenLockedSection").style.display = locked ? "block" : "none";
+  if (locked) { $("ghTokenInput").value = ""; $("tokenPinUnlockInput").value = ""; }
+  else { $("ghTokenInput").value = ghToken; $("tokenPinSetInput").value = tokenLockPin; }
+}
+
+function lockAndHideToken() {
+  const tok = $("ghTokenInput").value.trim(), pin = $("tokenPinSetInput").value.trim();
+  if (!tok) return showToast("Paste GitHub Token first!");
+  if (pin.length < 4) return showToast("Enter a PIN (min 4 digits)");
+  ghToken = tok; tokenLockPin = pin;
+  localStorage.setItem("vibe_gh_token", ghToken);
+  localStorage.setItem("vibe_token_pin", tokenLockPin);
+  refreshTokenLockUI(true);
+  showToast("🔒 Token Locked & Hidden!");
+  discoverSongRepos(true);
+}
+
+function unlockAndRevealToken() {
+  if ($("tokenPinUnlockInput").value.trim() === tokenLockPin) {
+    refreshTokenLockUI(false);
+    showToast("🔓 Token Unlocked!");
+  } else showToast("❌ Wrong PIN");
+}
+
+/* ================= AUTO-DETECT SONGS-ONLY REPOSITORIES ================= */
+function isSongRelatedRepo(r) {
+  const name = (r.name || "").toLowerCase(), desc = (r.description || "").toLowerCase();
+  if (name === "vibe" || name === "vibe-apk" || name === "dox" || name.endsWith("-apk") || name.endsWith(".github.io")) return false;
+  return /song|music|audio|track|mp3|playlist|album|media|hit|telugu|hindi|vibe-songs/i.test(name + " " + desc)
+    || ghRepos.some(x => sameRepo(x, r.name));
+}
+
+async function discoverSongRepos(feedback = false) {
+  if (feedback) $("repoChecklistBox").innerHTML = `<div style="color:var(--accent);font-size:12px;text-align:center;padding:10px;">⏳ Scanning GitHub...</div>`;
+  const url = ghToken
+    ? `https://api.github.com/user/repos?per_page=100&sort=updated&t=${Date.now()}`
+    : `https://api.github.com/users/${ghUser}/repos?per_page=100&sort=updated&t=${Date.now()}`;
+  try {
+    const res = await fetch(url, { headers: ghHeaders(), cache: "no-store" });
+    if (res.ok) {
+      const list = (await res.json()).filter(r => !r.owner || sameRepo(r.owner.login, ghUser)).filter(isSongRelatedRepo).map(r => r.name);
+      if (list.length > 0) {
+        discoveredSongRepos = list;
+        localStorage.setItem("vibe_discovered_repos", JSON.stringify(list));
+        ghRepos = ghRepos.map(sel => discoveredSongRepos.find(d => sameRepo(d, sel)) || sel);
+        localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+      }
+    }
+  } catch (e) {}
+  renderRepoChecklist();
+  if (feedback) showToast(`Found ${discoveredSongRepos.length} song repositories`);
+}
+
+function renderRepoChecklist() {
+  const union = [...discoveredSongRepos];
+  ghRepos.forEach(r => { if (!union.some(u => sameRepo(u, r))) union.push(r); });
+  if (!union.length) {
+    $("repoChecklistBox").innerHTML = `<div style="color:var(--muted);font-size:12px;text-align:center;padding:10px;">No song repositories found. Create one below!</div>`;
+    return;
+  }
+  $("repoChecklistBox").innerHTML = union.map(repo => {
+    const checked = ghRepos.some(r => sameRepo(r, repo)) ? "checked" : "";
+    const cnt = allSongs.filter(s => sameRepo(s.repo, repo)).length;
+    return `<label class="repo-check-row"><div style="display:flex;align-items:center;gap:10px;"><input type="checkbox" class="repo-cb" value="${repo}" ${checked}/><span>📁 ${repo}</span></div><span style="font-size:11px;color:var(--muted);">${cnt > 0 ? cnt + " songs" : "Ready"}</span></label>`;
+  }).join("");
+}
+
+function toggleSelectAllRepos() {
+  const boxes = Array.from(document.querySelectorAll(".repo-cb"));
+  const allOn = boxes.every(b => b.checked);
+  boxes.forEach(b => (b.checked = !allOn));
+}
+
+async function saveSelectedReposAndSync() {
+  if ($("tokenUnlockedSection").style.display !== "none") {
+    const val = $("ghTokenInput").value.trim();
+    if (val) { ghToken = val; localStorage.setItem("vibe_gh_token", ghToken); }
+  }
+  ghUser = $("ghUserInput").value.trim() || DEFAULT_USER;
+  localStorage.setItem("vibe_gh_user", ghUser);
+  const checked = Array.from(document.querySelectorAll(".repo-cb:checked")).map(cb => cb.value);
+  if (!checked.length) return showToast("Select at least 1 repository!");
+  ghRepos = checked;
+  localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+  closeAllModals();
+  showToast(`Syncing ${ghRepos.length} repositories...`);
+  await syncAllRepositories();
+  showToast(`✅ Synced ${allSongs.length} songs!`);
+}
+
+/* ================= LOGO, BOOST & DYNAMIC THEME ================= */
+function applySavedLogo() {
+  const src = localStorage.getItem("vibe_custom_logo") || "logo.png";
+  ["headerLogoImg", "discLogoImg", "miniPlayerThumb"].forEach(id => {
+    const el = $(id);
+    if (el) { el.style.display = "block"; el.src = src; }
+  });
+}
+function changeCustomLogo(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { localStorage.setItem("vibe_custom_logo", r.result); applySavedLogo(); showToast("Custom logo updated!"); };
+  r.readAsDataURL(file);
+}
+function resetCustomLogo() { localStorage.removeItem("vibe_custom_logo"); applySavedLogo(); showToast("Reset to default logo.png"); }
+applySavedLogo();
+
+let audioCtx = null, gainNode = null, audioSrcDone = false, videoSrcDone = false;
+function ensureAudioBoost(el) {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = audioBoostLevel;
+      gainNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (el === audioEl && !audioSrcDone) { audioCtx.createMediaElementSource(audioEl).connect(gainNode); audioSrcDone = true; }
+    else if (el === videoEl && !videoSrcDone) { audioCtx.createMediaElementSource(videoEl).connect(gainNode); videoSrcDone = true; }
+  } catch (e) {}
+}
+
+function applyDynamicSongColor(seed) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+  let hue = Math.abs(hash * 137.508) % 360;
+  if (lastTrackHue >= 0 && Math.abs(hue - lastTrackHue) < 28) hue = (hue + 73) % 360;
+  lastTrackHue = hue;
+  const r = document.documentElement;
+  r.style.setProperty("--accent", `hsl(${hue.toFixed(1)}, 88%, 56%)`);
+  r.style.setProperty("--accent-soft", `hsla(${hue.toFixed(1)}, 88%, 56%, 0.15)`);
+  r.style.setProperty("--accent-glow", `hsla(${hue.toFixed(1)}, 88%, 56%, 0.38)`);
+  r.style.setProperty("--bg", `hsl(${hue.toFixed(1)}, 28%, 5%)`);
+}
+
+/* ================= NAVIGATION, MINI PLAYER & MODALS ================= */
+function updateBottomMiniPlayer() {
+  const show = (currentIndex >= 0 || !!activeMedia.src) && (activeTab !== "home" || window.scrollY > 360) && !document.body.classList.contains("in-system-pip");
+  $("bottomMiniPlayer").classList.toggle("show", show);
+}
+
+function switchTab(tab, fromPop = false) {
+  activeTab = tab;
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  $("view-" + tab).classList.add("active");
+  $("nav-" + tab).classList.add("active");
+  if (!fromPop && tab !== "home") pushNavHistoryState("tab-" + tab);
+  if (tab === "library") { renderPlaylists(); refreshRepoStats(false); }
+  if (tab === "add") $("uploadRepoSelect").innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
+  checkMiniPipVisibility();
+  updateBottomMiniPlayer();
+}
+
+function openModal(id) {
+  if (id === "settingsModal") {
+    $("ghUserInput").value = ghUser;
+    refreshTokenLockUI();
+    renderRepoChecklist();
+    discoverSongRepos(false);
+  }
+  $(id).classList.add("open");
+  pushNavHistoryState("modal-" + id);
+}
+
+function closeAllModals() {
+  document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+  if (tokenLockPin && ghToken) refreshTokenLockUI(true);
+}
+
+/* ================= CDN, SYNC & STORAGE METER ================= */
+const toFastCdnUrl = (user, repo, file, size, raw) =>
+  (size && size < 20 * 1024 * 1024) ? `https://cdn.jsdelivr.net/gh/${user}/${repo}@main/${encodeURIComponent(file)}` : raw;
+
+function switchToRawFallback() {
+  if (currentRawFallbackUrl && activeMedia.src !== currentRawFallbackUrl) {
+    const t = activeMedia.currentTime || 0;
+    activeMedia.src = currentRawFallbackUrl;
+    activeMedia.currentTime = t;
+    activeMedia.play().catch(() => {});
+    currentRawFallbackUrl = "";
+  }
+}
+
+async function syncAllRepositories() {
+  const bust = `t=${Date.now()}`;
+  let fetched = [], repoStats = {}, lrcMap = {};
+  const localSongs = allSongs.filter(s => s.repo === "Local Phone");
+
+  for (let i = 0; i < ghRepos.length; i++) {
+    let repo = ghRepos[i];
+    try {
+      const metaRes = await fetch(`https://api.github.com/repos/${ghUser}/${repo}?${bust}`, { headers: ghHeaders(), cache: "no-store" });
+      const meta = metaRes.ok ? await metaRes.json() : {};
+      if (meta.name) { repo = meta.name; ghRepos[i] = repo; }
+      const apiBytes = (meta.size || 0) * 1024;
+
+      const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}/contents/?${bust}`, { headers: ghHeaders(), cache: "no-store" });
+      if (!res.ok) continue;
+      const files = await res.json();
+      let count = 0, order = 0, exactBytes = 0;
+
+      for (const f of files) {
+        if (f.type !== "file") continue;
+        exactBytes += (f.size || 0);
+        if (/\.(lrc|srt|vtt|txt)$/i.test(f.name) && f.name.toLowerCase() !== "readme.md") {
+          lrcMap[`${repo.toLowerCase()}/${cleanSongDisplayName(f.name).toLowerCase()}`] = { fileName: f.name, repo, rawUrl: f.download_url, sha: f.sha };
+        }
+        if (/\.(mp3|m4a|wav|ogg|aac|flac|mp4|mkv|webm)$/i.test(f.name)) {
+          count++; order++;
+          const cleanName = cleanSongDisplayName(f.name);
+          const ts = f.name.match(/^(\d{10,16})/);
+          fetched.push({
+            id: `${repo}/${f.name}`, name: cleanName || f.name, fileName: f.name, repo,
+            url: toFastCdnUrl(ghUser, repo, f.name, f.size, f.download_url), rawUrl: f.download_url,
+            sha: f.sha, size: f.size || 0, addedAt: ts ? parseInt(ts[1], 10) : order,
+            isVideo: /\.(mp4|mkv|webm)$/i.test(f.name)
+          });
+        }
+      }
+      repoStats[repo.toLowerCase()] = { sizeMB: (Math.max(exactBytes, apiBytes) / 1048576).toFixed(1), count };
+    } catch (e) {}
+  }
+
+  repoLyricsMap = { ...repoLyricsMap, ...lrcMap };
+  localStorage.setItem("vibe_repo_lyrics_map", JSON.stringify(repoLyricsMap));
+  localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+
+  if (fetched.length > 0 || localSongs.length > 0) {
+    const ids = new Set(fetched.map(s => s.id.toLowerCase()));
+    const fresh = allSongs.filter(s => s.justUploaded && !ids.has(s.id.toLowerCase()));
+    allSongs = [...localSongs, ...fresh, ...fetched];
+    localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+  }
+  localStorage.setItem("vibe_repo_stats", JSON.stringify(repoStats));
+  renderRepoChips(); renderSongList(); refreshRepoStats(false);
+}
+
+async function handleManualRefresh() {
+  $("refreshStorageBtn").textContent = "⏳ Syncing...";
+  showToast("Refreshing storage & songs...");
+  await syncAllRepositories();
+  $("refreshStorageBtn").textContent = "🔄 Refresh";
+  showToast("✅ Storage & Songs Updated!");
+}
+
+function renderRepoChips() {
+  let html = `<div class="chip ${activeRepoFilter === 'ALL' && !activePlaylistFilter ? 'active' : ''}" onclick="setRepoFilter('ALL')">All (${allSongs.length})</div>`;
+  ghRepos.forEach(r => {
+    const cnt = allSongs.filter(s => sameRepo(s.repo, r)).length;
+    html += `<div class="chip ${sameRepo(activeRepoFilter, r) ? 'active' : ''}" onclick="setRepoFilter('${r}')">${r} (${cnt})</div>`;
+  });
+  html += `<div class="chip ${activePlaylistFilter === 'Favorites' ? 'active' : ''}" onclick="setPlaylistFilter('Favorites')">❤️ Favorites (${(playlists.Favorites || []).length})</div>`;
+  $("repoFilterChips").innerHTML = html;
+  $("totalCountBadge").textContent = `${allSongs.length} Songs`;
+}
+
+function setRepoFilter(repo) {
+  activeRepoFilter = repo; activePlaylistFilter = null;
+  $("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
+  if (repo !== "ALL") pushNavHistoryState("filter-" + repo);
+  renderRepoChips(); renderSongList();
+}
+
+function setPlaylistFilter(pl) {
+  activePlaylistFilter = pl; activeRepoFilter = "ALL";
+  $("listHeaderTitle").textContent = `Playlist: ${pl}`;
+  pushNavHistoryState("playlist-" + pl);
+  renderRepoChips(); renderSongList();
+}
+
+async function refreshRepoStats(force) {
+  if (force) await syncAllRepositories();
+  const stats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
+  $("repoStatsContainer").innerHTML = ghRepos.map(r => {
+    const songs = allSongs.filter(s => sameRepo(s.repo, r));
+    const sumMB = songs.reduce((a, s) => a + (s.size || 0), 0) / 1048576;
+    const apiMB = parseFloat((stats[r.toLowerCase()] || {}).sizeMB) || 0;
+    const used = Math.max(sumMB, apiMB);
+    const pct = Math.min(100, (used / 1000) * 100).toFixed(1);
+    return `<div style="background:var(--bg);padding:11px;border-radius:12px;border:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;"><span>📁 ${r}</span><span style="color:var(--accent);">${songs.length} Songs</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Used: <b>${used.toFixed(1)} MB</b> / 1000 MB &nbsp;|&nbsp; Balance: <b>${Math.max(0, 1000 - used).toFixed(1)} MB</b></div>
+      <div class="meter-bar"><div class="meter-fill" style="width:${pct}%"></div></div>
+      <div style="display:flex;gap:8px;margin-top:9px;">
+        <button class="tool-chip" style="flex:1;padding:6px;" onclick="renameGitHubRepo('${r}')">✏️ Rename Repo</button>
+        <button class="tool-chip" style="flex:1;padding:6px;color:var(--danger);border-color:rgba(255,82,82,0.35);" onclick="deleteGitHubRepo('${r}')">🗑️ Delete Repo</button>
+      </div></div>`;
+  }).join("");
+}
+
+/* ================= REPO RENAME, DELETE & CREATE ================= */
+async function renameGitHubRepo(oldName) {
+  if (!ghToken) { showToast("Set GitHub Token first!"); return openModal("settingsModal"); }
+  const raw = prompt(`Enter new name for "${oldName}":`, oldName);
+  const newName = raw ? sanitizeRepoName(raw) : "";
+  if (!newName || newName === oldName) return;
+  showToast(`Renaming ${oldName} → ${newName}...`);
+  try {
+    const res = await fetch(`https://api.github.com/repos/${ghUser}/${oldName}`, {
+      method: "PATCH", headers: ghHeaders(true), body: JSON.stringify({ name: newName })
+    });
+    if (!res.ok) return showToast(`❌ Rename failed (${res.status})`);
+    ghRepos = ghRepos.map(r => sameRepo(r, oldName) ? newName : r);
+    discoveredSongRepos = discoveredSongRepos.map(r => sameRepo(r, oldName) ? newName : r);
+    localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+    localStorage.setItem("vibe_discovered_repos", JSON.stringify(discoveredSongRepos));
+    allSongs.forEach(s => {
+      if (sameRepo(s.repo, oldName)) {
+        s.repo = newName; s.id = `${newName}/${s.fileName}`;
+        s.rawUrl = `https://raw.githubusercontent.com/${ghUser}/${newName}/main/${encodeURIComponent(s.fileName)}`;
+        s.url = toFastCdnUrl(ghUser, newName, s.fileName, s.size, s.rawUrl);
+      }
+    });
+    localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+    if (sameRepo(activeRepoFilter, oldName)) activeRepoFilter = newName;
+    renderRepoChips(); renderSongList(); refreshRepoStats(false);
+    showToast(`✅ Renamed to "${newName}"!`);
+  } catch (e) { showToast("❌ Network error"); }
+}
+
+async function deleteGitHubRepo(repo) {
+  if (!ghToken) { showToast("Set GitHub Token first!"); return openModal("settingsModal"); }
+  if (!confirm(`⚠️ Delete "${repo}" permanently from GitHub?`)) return;
+  if (prompt(`Type "${repo}" to confirm deletion:`) !== repo) return showToast("Cancelled");
+  try {
+    const res = await fetch(`https://api.github.com/repos/${ghUser}/${repo}`, { method: "DELETE", headers: ghHeaders() });
+    if (res.status === 204 || res.ok) {
+      ghRepos = ghRepos.filter(r => !sameRepo(r, repo));
+      discoveredSongRepos = discoveredSongRepos.filter(r => !sameRepo(r, repo));
+      allSongs = allSongs.filter(s => !sameRepo(s.repo, repo));
+      localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+      localStorage.setItem("vibe_discovered_repos", JSON.stringify(discoveredSongRepos));
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+      if (sameRepo(activeRepoFilter, repo)) activeRepoFilter = "ALL";
+      renderRepoChips(); renderSongList(); refreshRepoStats(false);
+      showToast(`🗑️ "${repo}" deleted!`);
+    } else showToast(res.status === 403 ? "❌ Token needs 'delete_repo' permission!" : `❌ Failed (${res.status})`);
+  } catch (e) { showToast("❌ Network error"); }
+}
+
+async function createGitHubRepo() {
+  const name = sanitizeRepoName($("newRepoNameInput").value);
+  if (!ghToken || !name) return showToast("Enter Token & Repo Name");
+  const res = await fetch("https://api.github.com/user/repos", {
+    method: "POST", headers: ghHeaders(true), body: JSON.stringify({ name, auto_init: true, private: false })
+  });
+  if (res.ok) {
+    if (!ghRepos.some(r => sameRepo(r, name))) ghRepos.push(name);
+    if (!discoveredSongRepos.some(r => sameRepo(r, name))) discoveredSongRepos.push(name);
+    localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+    localStorage.setItem("vibe_discovered_repos", JSON.stringify(discoveredSongRepos));
+    $("newRepoNameInput").value = "";
+    renderRepoChecklist(); showToast(`✅ Created repo: ${name}`); syncAllRepositories();
+  } else showToast("❌ Failed to create repo");
+}
+
+/* ================= SONG LIST & 3-DOTS MENU ================= */
+function renderSongList() {
+  const q = $("searchInput").value.trim().toLowerCase(), sortBy = $("sortSelect").value;
+  let list = [...allSongs];
+  if (activePlaylistFilter) {
+    const ids = new Set(playlists[activePlaylistFilter] || []);
+    list = list.filter(s => ids.has(s.id));
+  } else if (activeRepoFilter !== "ALL") list = list.filter(s => sameRepo(s.repo, activeRepoFilter));
+  if (q) list = list.filter(s => s.name.toLowerCase().includes(q) || s.repo.toLowerCase().includes(q));
+
+  if (sortBy === "az") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  else if (sortBy === "za") list.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: "base" }));
+  else if (sortBy === "newest") list.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  else if (sortBy === "oldest") list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+
+  if (!list.length) { $("songList").innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">No songs found</div>`; return; }
+  const cur = allSongs[currentIndex], favs = new Set(playlists.Favorites || []);
+  $("songList").innerHTML = list.map((s, idx) => {
+    const title = cleanSongDisplayName(s.fileName || s.name);
+    const hasLyc = songHasLyricsFile(s.repo, title);
+    const esc = s.id.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    return `<div class="song-item ${cur && cur.id === s.id ? 'playing' : ''}" onclick="playSongById('${esc}')">
+      <div class="song-info">
+        <div class="song-name"><span class="song-name-text">${idx + 1}. ${title}</span>${hasLyc ? '<span class="lyc-tag">lyc</span>' : ''}</div>
+        <div class="song-sub">${s.isVideo ? '🎬 Video' : '🎵 Audio'} • ${s.repo}</div>
+      </div>
+      <div class="song-actions">
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${esc}')">${favs.has(s.id) ? '❤️' : '🤍'}</button>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:16px;font-weight:900;" onclick="event.stopPropagation();openSongOptions('${esc}')">⋮</button>
+      </div></div>`;
+  }).join("");
+}
+
+function openSongOptions(id) {
+  const s = allSongs.find(x => x.id === id);
+  if (!s) return;
+  selectedMenuSongId = id;
+  $("optSongTitle").textContent = cleanSongDisplayName(s.fileName || s.name);
+  $("optSongRepo").textContent = `${s.isVideo ? 'Video' : 'Audio'} • Repo: ${s.repo}`;
+  $("optFavBtn").textContent = (playlists.Favorites || []).includes(id) ? "💔 Remove from Favorites" : "❤️ Add to Favorites";
+  openModal("songOptionsModal");
+}
+
+function triggerUploadLyricsForCurrentSong() {
+  if (currentIndex < 0 || !allSongs[currentIndex]) return showToast("Play a song first!");
+  targetLyricsUploadSong = allSongs[currentIndex];
+  $("songLyricsUploadInput").click();
+}
+
+async function songMenuAction(act) {
+  const s = allSongs.find(x => x.id === selectedMenuSongId);
+  closeAllModals();
+  if (!s) return;
+  if (act === "play") playSongById(s.id);
+  else if (act === "upload_lyrics") { targetLyricsUploadSong = s; $("songLyricsUploadInput").click(); }
+  else if (act === "fav") toggleFavorite(s.id);
+  else if (act === "playlist") {
+    const names = Object.keys(playlists).filter(n => n !== "Favorites");
+    const target = prompt(`Playlist name (Existing: ${names.join(", ") || "None"}):`);
+    if (!target || !target.trim()) return;
+    const pl = target.trim();
+    playlists[pl] = playlists[pl] || [];
+    if (!playlists[pl].includes(s.id)) playlists[pl].push(s.id);
+    localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+    showToast(`Added to "${pl}"`);
+  } else if (act === "offline") {
+    try { await (await caches.open("vibe-offline-v1")).add(s.url); showToast("✅ Saved offline!"); } catch (e) { showToast("Cache failed"); }
+  } else if (act === "rename") {
+    if (!ghToken || s.repo === "Local Phone") return showToast("Requires GitHub Token & cloud song");
+    const cur = cleanSongDisplayName(s.fileName || s.name);
+    const next = prompt("Enter new song name:", cur);
+    if (next && next.trim() && next.trim() !== cur) await renameOrMoveGitHubSong(s, s.repo, next.trim());
+  } else if (act === "move") {
+    if (!ghToken || s.repo === "Local Phone") return showToast("Requires GitHub Token & cloud song");
+    const others = ghRepos.filter(r => !sameRepo(r, s.repo));
+    const target = prompt(`Move to repo (${others.join(", ")}):`, others[0] || "");
+    if (!target || sameRepo(sanitizeRepoName(target), s.repo)) return;
+    const exact = ghRepos.find(r => sameRepo(r, sanitizeRepoName(target))) || sanitizeRepoName(target);
+    await renameOrMoveGitHubSong(s, exact, cleanSongDisplayName(s.fileName || s.name));
+  } else if (act === "delete") {
+    if (s.repo === "Local Phone") { allSongs = allSongs.filter(x => x.id !== s.id); renderRepoChips(); renderSongList(); return; }
+    if (!ghToken || !confirm(`Delete "${s.name}" permanently from ${s.repo}?`)) return;
+    const res = await fetch(`https://api.github.com/repos/${ghUser}/${s.repo}/contents/${encodeURIComponent(s.fileName)}`, {
+      method: "DELETE", headers: ghHeaders(true), body: JSON.stringify({ message: `Delete ${s.fileName}`, sha: s.sha })
+    });
+    if (res.ok) {
+      allSongs = allSongs.filter(x => x.id !== s.id);
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
+      renderRepoChips(); renderSongList(); refreshRepoStats(false); showToast("🗑️ Deleted!");
+    } else showToast("❌ Delete failed");
+  }
+}
+
+async function renameOrMoveGitHubSong(s, targetRepo, newTitle) {
+  const ext = s.fileName.includes(".") ? s.fileName.substring(s.fileName.lastIndexOf(".")) : ".mp3";
+  const newFile = `${newTitle}${ext}`;
+  showToast("Updating on GitHub...");
+  try {
+    const b64 = await fileToBase64(await (await fetch(s.rawUrl || s.url)).blob());
+    const put = await fetch(`https://api.github.com/repos/${ghUser}/${targetRepo}/contents/${encodeURIComponent(newFile)}`, {
+      method: "PUT", headers: ghHeaders(true), body: JSON.stringify({ message: `Update ${newFile}`, content: b64 })
+    });
+    if (!put.ok) return showToast("❌ Failed");
+    const data = await put.json();
+    await fetch(`https://api.github.com/repos/${ghUser}/${s.repo}/contents/${encodeURIComponent(s.fileName)}`, {
+      method: "DELETE", headers: ghHeaders(true), body: JSON.stringify({ message: `Remove ${s.fileName}`, sha: s.sha })
+    });
+    Object.assign(s, {
+      id: `${targetRepo}/${newFile}`, name: newTitle, fileName: newFile, repo: targetRepo,
+      sha: data.content?.sha || s.sha, rawUrl: data.content?.download_url || s.rawUrl,
+      url: toFastCdnUrl(ghUser, targetRepo, newFile, s.size, data.content?.download_url || s.rawUrl), justUploaded: true
+    });
+    localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
+    renderRepoChips(); renderSongList(); refreshRepoStats(false); showToast("✅ Updated!");
+  } catch (e) { showToast("❌ Error updating"); }
+}
+
+/* ================= LYRICS UPLOAD, SYNC & SEARCH ================= */
+async function handleSongLyricsGitHubUpload(e) {
+  const file = e.target.files[0]; e.target.value = "";
+  const s = targetLyricsUploadSong;
+  if (!file || !s) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    const base = cleanSongDisplayName(s.fileName || s.name);
+    let lrc = r.result || "";
+    if (!/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/.test(lrc) && lrc.includes("-->")) {
+      const cues = parseSrtOrVtt(lrc);
+      if (cues.length) lrc = cues.map(c => `[${String(Math.floor(c.start / 60)).padStart(2, "0")}:${(c.start % 60).toFixed(2).padStart(5, "0")}] ${c.text}`).join("\n");
+    }
+    localStorage.setItem(`vibe_custom_lrc_${s.repo.toLowerCase()}_${base.toLowerCase()}`, lrc);
+    renderSongList();
+    if (currentIndex >= 0 && allSongs[currentIndex].id === s.id) {
+      renderLyricsContent(lrc, "Uploaded Lyrics");
+      if (!lyricsVisible) toggleLyricsView();
+    }
+    if (ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, base, lrc);
+    else showToast("✅ Lyrics saved locally!");
+  };
+  r.readAsText(file);
+}
+
+async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText) {
+  const fileName = `${baseName}.lrc`, api = `https://api.github.com/repos/${ghUser}/${repo}/contents/${encodeURIComponent(fileName)}`;
+  showToast(`Saving ${fileName} to GitHub...`);
+  try {
+    let sha = null;
+    const chk = await fetch(`${api}?t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
+    if (chk.ok) sha = (await chk.json()).sha;
+    const body = { message: `Save ${fileName}`, content: utf8ToBase64(lrcText) };
+    if (sha) body.sha = sha;
+    const put = await fetch(api, { method: "PUT", headers: ghHeaders(true), body: JSON.stringify(body) });
+    if (put.ok) {
+      const d = await put.json();
+      repoLyricsMap[`${repo.toLowerCase()}/${baseName.toLowerCase()}`] = { fileName, repo, rawUrl: d.content?.download_url, sha: d.content?.sha || "" };
+      localStorage.setItem("vibe_repo_lyrics_map", JSON.stringify(repoLyricsMap));
+      renderSongList(); showToast(`✅ Lyrics saved to ${repo}!`);
+    } else showToast(`❌ GitHub save failed (${put.status})`);
+  } catch (e) { showToast("❌ Network error"); }
+}
+
+function syncActiveLyricLine(forceScroll = false) {
+  if (!parsedLyrics.length) return;
+  const cur = (activeMedia.currentTime || 0) + lyricsTimeOffset;
+  let act = -1;
+  for (let i = 0; i < parsedLyrics.length; i++) { if (cur >= parsedLyrics[i].time) act = i; else break; }
+  document.querySelectorAll(".lyric-line").forEach((el, i) => {
+    if (i === act) {
+      const changed = !el.classList.contains("active");
+      el.classList.add("active");
+      if (changed || forceScroll) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else el.classList.remove("active");
+  });
+}
+
+function adjustLyricsOffset(d) {
+  lyricsTimeOffset = Math.round((lyricsTimeOffset + d) * 10) / 10;
+  const lbl = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
+  $("lyricsOffsetBadge").textContent = lbl;
+  if (currentIndex >= 0 && allSongs[currentIndex]) localStorage.setItem("vibe_lyr_offset_" + allSongs[currentIndex].id.toLowerCase(), String(lyricsTimeOffset));
+  syncActiveLyricLine(true); showToast(`Lyrics Sync: ${lbl}`);
+}
+
+function resetLyricsOffset() {
+  lyricsTimeOffset = 0; $("lyricsOffsetBadge").textContent = "0.0s";
+  if (currentIndex >= 0 && allSongs[currentIndex]) localStorage.removeItem("vibe_lyr_offset_" + allSongs[currentIndex].id.toLowerCase());
+  syncActiveLyricLine(true); showToast("Lyrics Sync Reset (0.0s)");
+}
+
+function toggleLyricsFontSize() { $("lyricsBox").classList.toggle("large-font"); }
+
+async function copyCurrentLyrics() {
+  if (!currentRawLyricsText) return showToast("No lyrics to copy");
+  try { await navigator.clipboard.writeText(currentRawLyricsText.replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]\s*/g, "").trim()); showToast("📋 Lyrics copied!"); } catch (e) {}
+}
+
+function hideLyricsAndShowDisc() {
+  lyricsVisible = false;
+  $("lyricsWrapper").classList.remove("immersive"); $("lyricsWrapper").style.display = "none";
+  $("lyricsToggleBtn").classList.remove("on"); $("immersiveBtn").classList.remove("on");
+  if (!isVideoMode) { $("discVisual").style.display = "flex"; applySavedLogo(); }
+}
+
+function toggleLyricsView() {
+  if (lyricsVisible) hideLyricsAndShowDisc();
+  else { lyricsVisible = true; $("lyricsToggleBtn").classList.add("on"); $("discVisual").style.display = "none"; $("lyricsWrapper").style.display = "flex"; syncActiveLyricLine(true); }
+}
+
+function toggleImmersiveLyrics() {
+  const w = $("lyricsWrapper"), b = $("immersiveBtn");
+  if (w.classList.contains("immersive")) { w.classList.remove("immersive"); b.classList.remove("on"); }
+  else { lyricsVisible = true; $("lyricsToggleBtn").classList.add("on"); $("discVisual").style.display = "none"; w.style.display = "flex"; w.classList.add("immersive"); b.classList.add("on"); pushNavHistoryState("immersive-lyrics"); syncActiveLyricLine(true); }
+}
+
+const normalizeLyricQuery = raw => cleanSongDisplayName(raw)
+  .replace(/\(.*?\)|\[.*?\]/g, " ")
+  .replace(/320\s*kbps|128\s*kbps|mp3|full\s*video|video\s*song|lyrical|official|audio|hd|4k|telugu|hindi|tamil|song|from/gi, " ")
+  .replace(/\s+/g, " ").trim();
+
+async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
+  parsedLyrics = []; currentRawLyricsText = "";
+  const off = songObj ? parseFloat(localStorage.getItem("vibe_lyr_offset_" + songObj.id.toLowerCase()) || "0") : 0;
+  lyricsTimeOffset = isNaN(off) ? 0 : off;
+  $("lyricsOffsetBadge").textContent = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
+
+  const cleanFull = cleanSongDisplayName(rawTitle), repo = songObj?.repo || "";
+  if (repo) {
+    const locKey = `vibe_custom_lrc_${repo.toLowerCase()}_${cleanFull.toLowerCase()}`;
+    const loc = localStorage.getItem(locKey);
+    if (loc) return renderLyricsContent(loc, "Saved Custom Lyrics");
+    const gitMeta = repoLyricsMap[`${repo.toLowerCase()}/${cleanFull.toLowerCase()}`];
+    if (gitMeta?.rawUrl) {
+      $("lyricsBox").innerHTML = `<div style="color:var(--accent);padding-top:42px;">☁️ Loading GitHub lyrics...</div>`;
+      try {
+        const res = await fetch(`${gitMeta.rawUrl}?t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
+        if (res.ok) { const txt = await res.text(); localStorage.setItem(locKey, txt); return renderLyricsContent(txt, `GitHub (${gitMeta.fileName})`); }
+      } catch (e) {}
+    }
+  }
+
+  const q = normalizeLyricQuery(rawTitle);
+  const pick = localStorage.getItem("vibe_lyr_pick_" + q.toLowerCase());
+  if (pick) { const p = JSON.parse(pick); return renderLyricsContent(p.syncedLyrics || p.plainLyrics || "", "Saved Pick"); }
+
+  $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching "${q}"...</div>`;
+  const words = q.split(" ").filter(Boolean);
+  const tries = [q, ...(words.length >= 4 ? [words.slice(0, 3).join(" ")] : []), ...(words.length >= 3 ? [words.slice(0, 2).join(" ")] : [])];
+  try {
+    let cands = [];
+    for (const qt of tries) {
+      const r = await (await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(qt)}`)).json();
+      if (Array.isArray(r) && r.length) { cands = r; break; }
+    }
+    if (!cands.length) { $("lyricsBox").innerHTML = `<div style="padding-top:32px;color:var(--muted);font-size:13px;">Lyrics not found for "${q}"<br/><span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span></div>`; return; }
+    lastSearchResults = cands;
+    const qWords = q.toLowerCase().split(" ").filter(Boolean);
+    let best = cands[0], bestSc = -999;
+    for (const c of cands) {
+      let sc = c.syncedLyrics ? 40 : 0;
+      const hay = `${c.trackName || ""} ${c.albumName || ""} ${c.artistName || ""}`.toLowerCase();
+      let hits = 0;
+      qWords.forEach(w => { if (w.length >= 2 && hay.includes(w)) { hits++; sc += 18; } });
+      if (qWords.length && !hits) sc -= 50;
+      if (dur > 0 && c.duration) { const diff = Math.abs(c.duration - dur); sc += diff <= 4 ? 35 : (diff <= 9 ? 20 : (diff > 20 ? -25 : 0)); }
+      if (sc > bestSc) { bestSc = sc; best = c; }
+    }
+    if (bestSc < 0) { $("lyricsBox").innerHTML = `<div style="padding-top:32px;color:var(--muted);font-size:13px;">No exact match for "${q}"<br/><span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span></div>`; return; }
+    renderLyricsContent(best.syncedLyrics || best.plainLyrics || "", best.trackName || q);
+  } catch (e) { $("lyricsBox").innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below</div>`; }
+}
+
+function renderLyricsContent(txt, badge = "") {
+  parsedLyrics = []; currentRawLyricsText = txt || "";
+  const timed = txt.split("\n").map(l => {
+    const m = l.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)/);
+    return m ? { time: parseInt(m[1], 10) * 60 + parseFloat(m[2]), text: m[3].trim() } : null;
+  }).filter(Boolean);
+  const head = badge ? `<div style="font-size:10px;color:var(--muted);margin-bottom:6px;">Source: ${badge}</div>` : "";
+  if (timed.length) {
+    parsedLyrics = timed;
+    $("lyricsBox").innerHTML = head + timed.map(l => `<div class="lyric-line" onclick="activeMedia.currentTime=Math.max(0, ${l.time} - lyricsTimeOffset);syncActiveLyricLine(true)">${l.text || "♪"}</div>`).join("");
+    syncActiveLyricLine(true);
+  } else if (txt.trim()) {
+    $("lyricsBox").innerHTML = head + `<div style="white-space:pre-line;font-size:14px;line-height:1.7;color:var(--text);">${txt}</div>`;
+  }
+}
+
+function openLyricsSearchModal() {
+  const cur = $("songTitle").textContent;
+  $("manualLyricsInput").value = cur !== "No Song Selected" ? normalizeLyricQuery(cur) : "";
+  openModal("lyricsSearchModal");
+  if ($("manualLyricsInput").value) executeManualLyricsSearch();
+}
+
+async function executeManualLyricsSearch() {
+  const q = $("manualLyricsInput").value.trim();
+  if (!q) return;
+  $("lyricsCandidateList").innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;">Searching "${q}"...</div>`;
+  try {
+    const res = await (await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`)).json();
+    if (!Array.isArray(res) || !res.length) { $("lyricsCandidateList").innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">No results found.</div>`; return; }
+    lastSearchResults = res;
+    $("lyricsCandidateList").innerHTML = res.slice(0, 15).map((r, i) => `<div class="lyr-candidate" onclick="selectLyricCandidate(${i})"><div style="font-weight:700;font-size:13px;">${r.trackName || q}</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">${r.artistName || "Unknown"} ${r.albumName ? "• " + r.albumName : ""} • ${formatTime(r.duration)} • ${r.syncedLyrics ? "⚡ Synced" : "📄 Plain"}</div></div>`).join("");
+  } catch (e) { $("lyricsCandidateList").innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">Network error</div>`; }
+}
+
+async function selectLyricCandidate(i) {
+  const p = lastSearchResults[i];
+  if (!p) return;
+  const q = normalizeLyricQuery($("songTitle").textContent);
+  if (q) localStorage.setItem("vibe_lyr_pick_" + q.toLowerCase(), JSON.stringify(p));
+  const txt = p.syncedLyrics || p.plainLyrics || "";
+  renderLyricsContent(txt, p.trackName || "Selected");
+  closeAllModals();
+  if (!lyricsVisible) toggleLyricsView();
+  const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
+  if (s && ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, cleanSongDisplayName(s.fileName || s.name), txt);
+  else showToast("Lyrics applied!");
+}
+
+/* ================= PLAYBACK, VIDEO, UPLOAD & PLAYLISTS ================= */
+function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (i !== -1) playAtIndex(i); }
+
+async function playAtIndex(idx, startSec = 0) {
+  if (idx < 0 || idx >= allSongs.length) return;
+  currentIndex = idx; shuffleHistory.add(idx);
+  const s = allSongs[idx], title = cleanSongDisplayName(s.fileName || s.name);
+  currentRawFallbackUrl = s.rawUrl || "";
+  applyDynamicSongColor(title + s.id);
+  $("songTitle").textContent = title; $("songSub").textContent = `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
+  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
+
+  let url = s.url;
+  try { const hit = await (await caches.open("vibe-offline-v1")).match(s.url); if (hit) url = URL.createObjectURL(await hit.blob()); } catch (e) {}
+  setupMediaMode(s.isVideo, url, title, startSec, s);
+  renderSongList(); updateBottomMiniPlayer();
+  if (allSongs.length > 1) { const nx = allSongs[(idx + 1) % allSongs.length]; if (nx && !nx.isVideo) nextPreloader.src = nx.url; }
+}
+
+function setupMediaMode(isVid, url, title, startSec = 0, songObj = null) {
+  audioEl.pause(); videoEl.pause(); isVideoMode = isVid;
+  $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
+  if (isVid) {
+    $("discVisual").style.display = "none"; $("lyricsWrapper").style.display = "none"; $("lyricsWrapper").classList.remove("immersive");
+    $("videoBox").style.display = "block"; activeMedia = videoEl;
+  } else {
+    $("videoBox").style.display = "none";
+    $("discVisual").style.display = lyricsVisible ? "none" : "flex";
+    $("lyricsWrapper").style.display = lyricsVisible ? "flex" : "none";
+    activeMedia = audioEl;
+  }
+  $("bufferBadge").classList.add("show");
+  activeMedia.src = url; activeMedia.playbackRate = playbackSpeed; ensureAudioBoost(activeMedia);
+
+  let lyrDone = false;
+  const loadLyr = d => { if (!lyrDone && !isVid) { lyrDone = true; fetchAutoLyrics(title, d, songObj); } };
+  activeMedia.onloadedmetadata = () => {
+    if (startSec > 0 && startSec < activeMedia.duration - 2) activeMedia.currentTime = startSec;
+    updateTimeUI(); loadLyr(activeMedia.duration || 0);
+  };
+  activeMedia.play()?.then(() => { setPlayIcons(true); loadLyr(activeMedia.duration || 0); }).catch(e => { if (e?.name !== "AbortError") setPlayIcons(false); });
+}
+
+window.playExternalStream = function(url, name, mime) {
+  const isVid = (mime && mime.startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi)$/i.test(name);
+  const title = cleanSongDisplayName(name);
+  currentRawFallbackUrl = ""; applyDynamicSongColor(title + Date.now());
+  $("songTitle").textContent = title; $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • Local Stream`;
+  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = "Local Stream";
+  setupMediaMode(isVid, url, title, 0, { name: title, fileName: name, repo: "Local Phone" });
+  updateBottomMiniPlayer();
+};
+
+function togglePlay() {
+  if (!activeMedia.src) return allSongs.length ? playAtIndex(0) : null;
+  if (activeMedia.paused) { ensureAudioBoost(activeMedia); activeMedia.play().catch(() => {}); setPlayIcons(true); }
+  else { activeMedia.pause(); setPlayIcons(false); }
+}
+
+function setPlayIcons(p) {
+  $("playBtn").textContent = p ? "⏸" : "▶";
+  $("miniPlayBtn").textContent = p ? "⏸" : "▶";
+  $("discVisual").classList.toggle("playing", p);
+  $("miniPlayerThumb").classList.toggle("playing", p);
+}
+
+function nextSong() {
+  if (!allSongs.length) return;
+  if (isShuffle) {
+    if (shuffleHistory.size >= allSongs.length) shuffleHistory.clear();
+    const unplayed = allSongs.map((_, i) => i).filter(i => !shuffleHistory.has(i));
+    return playAtIndex(unplayed[Math.floor(Math.random() * unplayed.length)]);
+  }
+  playAtIndex((currentIndex + 1) % allSongs.length);
+}
+
+function prevSong() {
+  if (!allSongs.length) return;
+  if (activeMedia.currentTime > 4) { activeMedia.currentTime = 0; return; }
+  playAtIndex((currentIndex - 1 + allSongs.length) % allSongs.length);
+}
+
+function toggleShuffle() {
+  isShuffle = !isShuffle; shuffleHistory.clear();
+  if (currentIndex >= 0) shuffleHistory.add(currentIndex);
+  $("shuffleBtn").classList.toggle("active", isShuffle);
+  showToast(isShuffle ? "Smart Shuffle ON" : "Shuffle OFF");
+}
+
+function toggleRepeat() { isRepeat = !isRepeat; $("repeatBtn").classList.toggle("active", isRepeat); showToast(isRepeat ? "Repeat One ON" : "Repeat OFF"); }
+function seekMedia(pct) { if (activeMedia.duration) { activeMedia.currentTime = (pct / 100) * activeMedia.duration; syncActiveLyricLine(true); } }
+function formatTime(sec) { if (!sec || isNaN(sec)) return "0:00"; return `${Math.floor(sec / 60)}:${Math.floor(sec % 60) < 10 ? "0" : ""}${Math.floor(sec % 60)}`; }
+
+function updateTimeUI() {
+  const cur = activeMedia.currentTime || 0, dur = activeMedia.duration || 0;
+  $("curTime").textContent = formatTime(cur); $("durTime").textContent = formatTime(dur);
+  if (dur > 0) $("seekBar").value = (cur / dur) * 100;
+  if (parsedLyrics.length && lyricsVisible) syncActiveLyricLine(false);
+  if (subtitleCues.length) {
+    const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
+    $("videoSubText").textContent = isVideoMode && cue ? cue.text : "";
+    $("audioSubText").textContent = !isVideoMode && cue ? cue.text : "";
+  }
+  if (currentIndex >= 0 && Math.floor(cur) % 3 === 0 && cur > 2) {
+    localStorage.setItem("vibe_resume_state", JSON.stringify({ id: allSongs[currentIndex].id, time: cur }));
+  }
+}
+
+[audioEl, videoEl].forEach(el => {
+  el.addEventListener("waiting", () => $("bufferBadge").classList.add("show"));
+  el.addEventListener("playing", () => $("bufferBadge").classList.remove("show"));
+  el.addEventListener("canplay", () => $("bufferBadge").classList.remove("show"));
+  el.addEventListener("error", () => switchToRawFallback());
+  el.addEventListener("timeupdate", updateTimeUI);
+  el.addEventListener("ended", () => isRepeat ? (el.currentTime = 0, el.play()) : nextSong());
+});
+
+function setSleepTimer(min) {
+  clearInterval(sleepInterval); closeAllModals();
+  if (min <= 0) { sleepEndTime = 0; $("sleepCountdownLabel").textContent = ""; $("sleepTopBtn").classList.remove("active"); return showToast("Sleep Timer Off"); }
+  sleepEndTime = Date.now() + min * 60000; $("sleepTopBtn").classList.add("active"); showToast(`Sleep Timer: ${min} min`);
+  sleepInterval = setInterval(() => {
+    const rem = sleepEndTime - Date.now();
+    if (rem <= 0) { clearInterval(sleepInterval); activeMedia.pause(); setPlayIcons(false); $("sleepCountdownLabel").textContent = ""; $("sleepTopBtn").classList.remove("active"); showToast("😴 Sleep Timer stopped playback"); }
+    else $("sleepCountdownLabel").textContent = `⏱️ ${Math.floor(rem / 60000)}:${Math.floor((rem % 60000) / 1000) < 10 ? "0" : ""}${Math.floor((rem % 60000) / 1000)}`;
+  }, 1000);
+}
+
+function cyclePlaybackSpeed() {
+  const s = [0.75, 1.0, 1.25, 1.5, 2.0];
+  playbackSpeed = s[(s.indexOf(playbackSpeed) + 1) % s.length];
+  activeMedia.playbackRate = playbackSpeed;
+  $("speedBtn").textContent = `⚡ ${playbackSpeed}x`; $("speedBtn").classList.toggle("on", playbackSpeed !== 1.0);
+}
+
+function cycleAudioBoost() {
+  const l = [1.0, 1.5, 2.0];
+  audioBoostLevel = l[(l.indexOf(audioBoostLevel) + 1) % l.length];
+  ensureAudioBoost(activeMedia); if (gainNode) gainNode.gain.value = audioBoostLevel;
+  $("boostBtn").textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`; $("boostBtn").classList.toggle("on", audioBoostLevel > 1.0);
+  showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
+}
+
+let lastTapTime = 0;
+$("videoBox").addEventListener("click", e => {
+  if (e.target.closest(".video-overlay-bar")) return;
+  if (videoLocked) return showGestureFlash("🔒 Screen Locked");
+  const now = Date.now();
+  if (now - lastTapTime < 300) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const fwd = (e.clientX - rect.left) > rect.width / 2;
+    videoEl.currentTime = fwd ? Math.min(videoEl.duration || 0, videoEl.currentTime + 10) : Math.max(0, videoEl.currentTime - 10);
+    showGestureFlash(fwd ? "⏩ +10s" : "⏪ -10s");
+  }
+  lastTapTime = now;
+});
+function showGestureFlash(t) { const f = $("gestureFlash"); f.textContent = t; f.classList.add("show"); clearTimeout(f._t); f._t = setTimeout(() => f.classList.remove("show"), 650); }
+function toggleVideoLock() { videoLocked = !videoLocked; $("vLockBtn").textContent = videoLocked ? "🔒 Unlock" : "🔓 Lock"; videoEl.controls = !videoLocked; }
+function cycleVideoFit() {
+  if (videoLocked) return;
+  const m = ["contain", "cover", "fill"], lbl = { contain: "Fit", cover: "Zoom", fill: "Stretch" };
+  videoFitMode = m[(m.indexOf(videoFitMode) + 1) % m.length];
+  videoEl.style.objectFit = videoFitMode; $("vFitBtn").textContent = lbl[videoFitMode];
+}
+async function toggleVideoFullscreen() {
+  if (videoLocked) return;
+  const v = $("videoBox"), enter = !v.classList.contains("fullscreen-mode");
+  v.classList.toggle("fullscreen-mode", enter); $("vFullBtn").textContent = enter ? "✕ Exit" : "⛶ Full";
+  if (enter) pushNavHistoryState("fullscreen-video");
+  try {
+    if (enter) { await v.requestFullscreen?.(); await screen.orientation?.lock?.("landscape"); }
+    else { if (document.fullscreenElement) await document.exitFullscreen(); screen.orientation?.unlock?.(); }
+  } catch (e) {}
+}
+window.onNativePiPChanged = p => { document.body.classList.toggle("in-system-pip", !!p); updateBottomMiniPlayer(); if (p && isVideoMode && videoEl.paused) videoEl.play().catch(() => {}); };
+function triggerSystemPiP() { window.AndroidVibe?.enterPiP ? window.AndroidVibe.enterPiP() : videoEl.requestPictureInPicture?.().catch(() => {}); }
+function checkMiniPipVisibility() {
+  const show = isVideoMode && !videoEl.paused && !$("videoBox").classList.contains("fullscreen-mode") && !document.body.classList.contains("in-system-pip") && (window.scrollY > 260 || activeTab !== "home");
+  $("miniPipBox").style.display = show ? "block" : "none";
+  if (show && !$("miniPipSlot").contains(videoEl)) $("miniPipSlot").appendChild(videoEl);
+  else if (!show && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
+}
+window.addEventListener("scroll", () => { checkMiniPipVisibility(); updateBottomMiniPlayer(); });
+function closeMiniPip() { videoEl.pause(); setPlayIcons(false); $("miniPipBox").style.display = "none"; }
+
+function handleSubtitleUpload(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { subtitleCues = parseSrtOrVtt(r.result); showToast(`Loaded ${subtitleCues.length} subtitle lines`); };
+  r.readAsText(f);
+}
+function parseSrtOrVtt(raw) {
+  const toSec = ts => { const p = ts.replace(",", ".").split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : (p.length === 2 ? p[0] * 60 + p[1] : 0); };
+  return raw.replace(/\r/g, "").split("\n\n").map(b => {
+    const lines = b.split("\n").filter(Boolean), tl = lines.find(l => l.includes("-->"));
+    if (!tl) return null;
+    const [s, e] = tl.split("-->").map(x => toSec(x.trim()));
+    return { start: s, end: e, text: lines.slice(lines.indexOf(tl) + 1).join(" ").replace(/<[^>]+>/g, "") };
+  }).filter(Boolean);
+}
+
+/* ================= CUMULATIVE BATCH UPLOAD & LOCAL FILES ================= */
+function renderBatchQueuePreview() {
+  const lbl = $("batchPickLabel"), prev = $("batchSelectedPreview");
+  if (!selectedBatchFiles.length) { lbl.textContent = "Tap to add songs to upload queue"; lbl.style.color = "var(--muted)"; prev.style.display = "none"; return; }
+  lbl.textContent = `✅ ${selectedBatchFiles.length} file(s) in queue (Tap to add more)`; lbl.style.color = "var(--accent)";
+  prev.style.display = "block";
+  prev.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:4px;"><b>Upload Queue (${selectedBatchFiles.length})</b><span onclick="selectedBatchFiles=[];renderBatchQueuePreview()" style="color:var(--danger);cursor:pointer;font-weight:800;">🗑️ Clear</span></div>` +
+    selectedBatchFiles.map((f, i) => `<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px;">${i + 1}. ${cleanSongDisplayName(f.name)}</span><span onclick="selectedBatchFiles.splice(${i},1);renderBatchQueuePreview()" style="color:var(--danger);cursor:pointer;font-weight:800;">✕</span></div>`).join("");
+}
+function onBatchFilesSelected(e) {
+  Array.from(e.target.files || []).forEach(f => { if (!selectedBatchFiles.some(x => x.name === f.name && x.size === f.size)) selectedBatchFiles.push(f); });
+  e.target.value = ""; renderBatchQueuePreview();
+}
+async function startBatchGitHubUpload() {
+  const files = [...selectedBatchFiles], repo = $("uploadRepoSelect").value, status = $("uploadStatusText");
+  if (!ghToken) { showToast("Set GitHub Token first!"); return openModal("settingsModal"); }
+  if (!files.length) return showToast("Select files first");
+  $("batchUploadBtn").disabled = true;
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], ext = f.name.includes(".") ? f.name.substring(f.name.lastIndexOf(".")) : ".mp3";
+    const title = cleanSongDisplayName(f.name) || `Song_${i + 1}`, fileName = `${title}${ext}`;
+    status.textContent = `⏳ Uploading (${i + 1}/${files.length}): ${fileName}...`;
+    try {
+      const api = `https://api.github.com/repos/${ghUser}/${repo}/contents/${encodeURIComponent(fileName)}`;
+      let sha = null;
+      const chk = await fetch(`${api}?t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
+      if (chk.ok) sha = (await chk.json()).sha;
+      const body = { message: `Add ${fileName}`, content: await fileToBase64(f) };
+      if (sha) body.sha = sha;
+      const res = await fetch(api, { method: "PUT", headers: ghHeaders(true), body: JSON.stringify(body) });
+      if (res.ok) {
+        const d = await res.json(); ok++;
+        const raw = d.content?.download_url || `https://raw.githubusercontent.com/${ghUser}/${repo}/main/${encodeURIComponent(fileName)}`;
+        const obj = { id: `${repo}/${fileName}`, name: title, fileName, repo, url: toFastCdnUrl(ghUser, repo, fileName, f.size, raw), rawUrl: raw, sha: d.content?.sha || "", size: f.size || 0, addedAt: Date.now() + i, isVideo: /\.(mp4|mkv|webm)$/i.test(fileName), justUploaded: true };
+        const idx = allSongs.findIndex(x => x.id.toLowerCase() === obj.id.toLowerCase());
+        if (idx !== -1) allSongs[idx] = obj; else allSongs.unshift(obj);
+        localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
+        renderRepoChips(); renderSongList(); refreshRepoStats(false);
+      }
+    } catch (e) {}
+  }
+  $("batchUploadBtn").disabled = false;
+  if (ok > 0) { status.textContent = `✅ Uploaded ${ok}/${files.length} files!`; showToast(`✅ ${ok} files added!`); selectedBatchFiles = []; renderBatchQueuePreview(); await syncAllRepositories(); }
+}
+
+function loadLocalFiles(e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  $("localPickLabel").textContent = `✅ ${files.length} local file(s) loaded`;
+  files.forEach((f, i) => allSongs.unshift({ id: `local_${Date.now()}_${i}`, name: cleanSongDisplayName(f.name), fileName: f.name, repo: "Local Phone", url: URL.createObjectURL(f), addedAt: Date.now() + i, isVideo: f.type.startsWith("video/") || /\.(mp4|mkv|webm)$/i.test(f.name) }));
+  renderRepoChips(); renderSongList(); playAtIndex(0); switchTab("home", true);
+}
+
+function toggleFavorite(id) {
+  playlists.Favorites = playlists.Favorites || [];
+  const i = playlists.Favorites.indexOf(id);
+  if (i === -1) { playlists.Favorites.push(id); showToast("Added to ❤️ Favorites"); }
+  else { playlists.Favorites.splice(i, 1); showToast("Removed from Favorites"); }
+  localStorage.setItem("vibe_playlists", JSON.stringify(playlists)); renderRepoChips(); renderSongList();
+}
+function createNewPlaylist() { const n = prompt("New Playlist Name:"); if (n?.trim()) { playlists[n.trim()] = []; localStorage.setItem("vibe_playlists", JSON.stringify(playlists)); renderPlaylists(); } }
+function renderPlaylists() {
+  $("playlistContainer").innerHTML = Object.keys(playlists).map(n => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:10px 12px;border-radius:12px;border:1px solid var(--border);"><div onclick="setPlaylistFilter('${n}');switchTab('home',true)" style="cursor:pointer;"><div style="font-weight:700;font-size:14px;">🎵 ${n}</div><div style="font-size:11px;color:var(--muted);">${(playlists[n] || []).length} songs</div></div><button class="tool-chip on" onclick="downloadPlaylistOffline('${n}')">⬇️ Offline All</button></div>`).join("");
+}
+async function downloadPlaylistOffline(pl) {
+  const targets = allSongs.filter(s => (playlists[pl] || []).includes(s.id));
+  if (!targets.length) return showToast("Playlist is empty");
+  showToast(`Caching ${targets.length} songs...`);
+  const cache = await caches.open("vibe-offline-v1");
+  let done = 0;
+  for (const s of targets) { try { await cache.add(s.url); done++; } catch (e) {} }
+  showToast(`✅ ${done}/${targets.length} saved offline!`);
+}
+
+function scanDuplicates() {
+  const seen = new Map(), dupes = [];
+  allSongs.forEach(s => { const k = cleanSongDisplayName(s.fileName || s.name).toLowerCase().replace(/[^a-z0-9]/g, ""); seen.has(k) ? dupes.push({ a: seen.get(k), b: s }) : seen.set(k, s); });
+  $("duplicateResults").innerHTML = !dupes.length ? `<div style="color:var(--accent);font-size:13px;">✅ No duplicates!</div>` :
+    dupes.map(d => `<div style="background:var(--bg);padding:9px;border-radius:10px;border:1px solid var(--border);margin-top:6px;font-size:12px;"><b>${cleanSongDisplayName(d.b.fileName || d.b.name)}</b><br/><span style="color:var(--muted);">In <b>${d.a.repo}</b> & <b>${d.b.repo}</b></span></div>`).join("");
+}
+
+async function autoRenameMessySongs() {
+  if (!ghToken) { showToast("Set GitHub Token first!"); return openModal("settingsModal"); }
+  const messy = allSongs.filter(s => s.fileName && (/^\d{8,16}[\s_-]*/.test(s.fileName) || /\[.*?\]|320kbps|128kbps|pagalworld|naasongs/i.test(s.fileName)));
+  if (!messy.length) return showToast("✅ All filenames already clean!");
+  showToast(`Cleaning ${messy.length} filenames...`);
+  for (const s of messy) {
+    const base = cleanSongDisplayName(s.fileName).replace(/pagalworld|naasongs/gi, "").replace(/\s+/g, " ").trim();
+    if (base) await renameOrMoveGitHubSong(s, s.repo, base);
+  }
+  await syncAllRepositories();
+}
+
+/* ================= BOOT & RESUME ================= */
+(async function init() {
+  renderRepoChips(); renderSongList();
+  await discoverSongRepos(false);
+  await syncAllRepositories();
+  try {
+    const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
+    if (saved?.id) {
+      const idx = allSongs.findIndex(s => s.id.toLowerCase() === saved.id.toLowerCase());
+      if (idx !== -1) {
+        currentIndex = idx;
+        const s = allSongs[idx], title = cleanSongDisplayName(s.fileName || s.name);
+        applyDynamicSongColor(title + s.id);
+        $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
+        $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
+        activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
+        activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
+        renderSongList(); updateBottomMiniPlayer();
+      }
+    }
+  } catch (e) {}
+})();
