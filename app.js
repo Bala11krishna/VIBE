@@ -20,7 +20,7 @@ let selectedMenuSongId = null, editingDetailsSongId = null, targetLyricsUploadSo
 let currentIndex = -1, currentRawFallbackUrl = "";
 var isVideoMode = false;
 let isShuffle = false, shuffleHistory = new Set(), isRepeat = false;
-let playbackSpeed = 1.0, audioBoostLevel = 1.0, videoLocked = false, videoFitMode = "contain";
+let playbackSpeed = 1.0, audioBoostLevel = 1.0, is8DAudio = false, videoLocked = false, videoFitMode = "contain";
 let lyricsVisible = false, parsedLyrics = [], currentRawLyricsText = "", lyricsTimeOffset = 0;
 let lastSearchResults = [], subtitleCues = [], sleepEndTime = 0, sleepInterval = null, lastTrackHue = -1;
 
@@ -190,7 +190,7 @@ async function saveSelectedReposAndSync() {
   showToast(`✅ Synced ${allSongs.length} songs!`);
 }
 
-/* ================= LOGO, BOOST & DYNAMIC THEME ================= */
+/* ================= LOGO, WEB AUDIO BOOST + 8D PANNER & DYNAMIC THEME ================= */
 function applySavedLogo() {
   const src = localStorage.getItem("vibe_custom_logo") || "logo.png";
   ["headerLogoImg", "discLogoImg", "miniPlayerThumb"].forEach(id => {
@@ -208,7 +208,8 @@ function changeCustomLogo(e) {
 function resetCustomLogo() { localStorage.removeItem("vibe_custom_logo"); applySavedLogo(); showToast("Reset to default logo.png"); }
 applySavedLogo();
 
-let audioCtx = null, gainNode = null, audioSrcDone = false, videoSrcDone = false;
+let audioCtx = null, gainNode = null, pannerNode = null, audioSrcDone = false, videoSrcDone = false, panTimer = null, panAngle = 0;
+
 function ensureAudioBoost(el) {
   try {
     if (!audioCtx) {
@@ -216,12 +217,42 @@ function ensureAudioBoost(el) {
       audioCtx = new AC();
       gainNode = audioCtx.createGain();
       gainNode.gain.value = audioBoostLevel;
-      gainNode.connect(audioCtx.destination);
+      if (typeof audioCtx.createStereoPanner === "function") {
+        pannerNode = audioCtx.createStereoPanner();
+        pannerNode.pan.value = 0;
+        gainNode.connect(pannerNode);
+        pannerNode.connect(audioCtx.destination);
+      } else {
+        gainNode.connect(audioCtx.destination);
+      }
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     if (el === audioEl && !audioSrcDone) { audioCtx.createMediaElementSource(audioEl).connect(gainNode); audioSrcDone = true; }
     else if (el === videoEl && !videoSrcDone) { audioCtx.createMediaElementSource(videoEl).connect(gainNode); videoSrcDone = true; }
   } catch (e) {}
+}
+
+function update8DPannerLoop() {
+  clearInterval(panTimer);
+  if (!is8DAudio) {
+    if (pannerNode) pannerNode.pan.value = 0;
+    return;
+  }
+  panTimer = setInterval(() => {
+    if (!is8DAudio || !pannerNode) return;
+    if (!activeMedia.paused) {
+      panAngle = (panAngle + 0.035) % (Math.PI * 2);
+      pannerNode.pan.value = Math.sin(panAngle) * 0.85;
+    }
+  }, 40);
+}
+
+function toggle8DAudio() {
+  is8DAudio = !is8DAudio;
+  ensureAudioBoost(activeMedia);
+  update8DPannerLoop();
+  $("audio8dBtn").classList.toggle("on", is8DAudio);
+  showToast(is8DAudio ? "🎧 8D Audio ON (Use earphones)" : "🎧 8D Audio OFF");
 }
 
 function applyDynamicSongColor(seed) {
@@ -550,7 +581,6 @@ async function saveSongDetails() {
   closeAllModals();
   renderSongList();
 
-  // If this song is currently loaded, update header & trigger smart lyrics search using new details
   if (currentIndex >= 0 && allSongs[currentIndex].id === s.id) {
     const title = det.songName || cleanSongDisplayName(s.fileName || s.name);
     $("songTitle").textContent = title;
@@ -558,7 +588,6 @@ async function saveSongDetails() {
     fetchAutoLyrics(title, activeMedia.duration || 0, s);
   }
 
-  // Backup metadata JSON to GitHub repo
   if (ghToken && s.repo !== "Local Phone") {
     const repoSubset = {};
     Object.keys(songDetailsMap).forEach(k => { if (k.startsWith(s.repo.toLowerCase() + "/")) repoSubset[k] = songDetailsMap[k]; });
@@ -650,7 +679,7 @@ async function renameOrMoveGitHubSong(s, targetRepo, newTitle) {
   } catch (e) { showToast("❌ Error updating"); }
 }
 
-/* ================= MULTI-SOURCE LYRICS ENGINE (GITHUB .LRC + LRCLIB + LYRICS.OVH + PASTE) ================= */
+/* ================= MULTI-SOURCE LYRICS ENGINE ================= */
 async function handleSongLyricsGitHubUpload(e) {
   const file = e.target.files[0]; e.target.value = "";
   const s = targetLyricsUploadSong;
@@ -784,7 +813,6 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
   const cleanFull = cleanSongDisplayName(songObj?.fileName || rawTitle), repo = songObj?.repo || "";
   const det = getSongDetails(songObj);
 
-  // 1. Custom Local or GitHub .lrc File
   if (repo) {
     const locKey = `vibe_custom_lrc_${repo.toLowerCase()}_${cleanFull.toLowerCase()}`;
     const loc = localStorage.getItem(locKey);
@@ -799,12 +827,10 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
     }
   }
 
-  // 2. Saved Manual Pick
   const baseQuery = det ? `${det.songName || cleanFull} ${det.movie || ""}`.trim() : normalizeLyricQuery(rawTitle);
   const pick = localStorage.getItem("vibe_lyr_pick_" + baseQuery.toLowerCase());
   if (pick) { const p = JSON.parse(pick); return renderLyricsContent(p.syncedLyrics || p.plainLyrics || "", "Saved Pick"); }
 
-  // 3. Source A: LRCLIB Multi-Query using Details (Song + Movie + Singer)
   $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching LRCLIB & Lyrics.ovh for "${baseQuery}"...</div>`;
   const tries = [];
   if (det?.songName && det?.movie) tries.push(`${det.songName} ${det.movie}`);
@@ -839,7 +865,6 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
       }
     }
 
-    // 4. Source B: Fallback to Lyrics.ovh API using Singer/Movie + Song Name
     const artistParam = det?.singer || det?.movie || words[words.length - 1] || "";
     const titleParam = det?.songName || words.slice(0, 2).join(" ") || norm;
     if (artistParam && titleParam) {
