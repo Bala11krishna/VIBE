@@ -1,4 +1,3 @@
-
 /* ================= STATE & HELPERS ================= */
 const $ = id => document.getElementById(id);
 const DEFAULT_USER = "Bala11krishna";
@@ -12,10 +11,11 @@ let discoveredSongRepos = JSON.parse(localStorage.getItem("vibe_discovered_repos
 let tokenLockPin = localStorage.getItem("vibe_token_pin") || "";
 
 let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
+let songDetailsMap = JSON.parse(localStorage.getItem("vibe_song_details_map") || "{}");
 let repoLyricsMap = JSON.parse(localStorage.getItem("vibe_repo_lyrics_map") || "{}");
 let playlists = JSON.parse(localStorage.getItem("vibe_playlists") || '{"Favorites":[]}');
 let activeTab = "home", activeRepoFilter = "ALL", activePlaylistFilter = null;
-let selectedMenuSongId = null, targetLyricsUploadSong = null, selectedBatchFiles = [];
+let selectedMenuSongId = null, editingDetailsSongId = null, targetLyricsUploadSong = null, selectedBatchFiles = [];
 
 let currentIndex = -1, currentRawFallbackUrl = "";
 var isVideoMode = false;
@@ -37,6 +37,12 @@ const ghHeaders = (json = false) => {
   if (json) h["Content-Type"] = "application/json";
   return h;
 };
+
+function getSongDetails(songObj) {
+  if (!songObj) return null;
+  const key = `${(songObj.repo || "").toLowerCase()}/${cleanSongDisplayName(songObj.fileName || songObj.name).toLowerCase()}`;
+  return songDetailsMap[key] || songDetailsMap[songObj.id.toLowerCase()] || null;
+}
 
 function songHasLyricsFile(repoName, cleanTitle) {
   if (!repoName || !cleanTitle) return false;
@@ -282,7 +288,7 @@ function switchToRawFallback() {
 
 async function syncAllRepositories() {
   const bust = `t=${Date.now()}`;
-  let fetched = [], repoStats = {}, lrcMap = {};
+  let fetched = [], repoStats = {}, lrcMap = {}, cloudDetails = {};
   const localSongs = allSongs.filter(s => s.repo === "Local Phone");
 
   for (let i = 0; i < ghRepos.length; i++) {
@@ -301,6 +307,12 @@ async function syncAllRepositories() {
       for (const f of files) {
         if (f.type !== "file") continue;
         exactBytes += (f.size || 0);
+        if (f.name.toLowerCase() === "vibe_song_details.json" && f.download_url) {
+          try {
+            const dRes = await fetch(`${f.download_url}?${bust}`, { headers: ghHeaders(), cache: "no-store" });
+            if (dRes.ok) Object.assign(cloudDetails, await dRes.json());
+          } catch (e) {}
+        }
         if (/\.(lrc|srt|vtt|txt)$/i.test(f.name) && f.name.toLowerCase() !== "readme.md") {
           lrcMap[`${repo.toLowerCase()}/${cleanSongDisplayName(f.name).toLowerCase()}`] = { fileName: f.name, repo, rawUrl: f.download_url, sha: f.sha };
         }
@@ -320,6 +332,8 @@ async function syncAllRepositories() {
     } catch (e) {}
   }
 
+  songDetailsMap = { ...cloudDetails, ...songDetailsMap };
+  localStorage.setItem("vibe_song_details_map", JSON.stringify(songDetailsMap));
   repoLyricsMap = { ...repoLyricsMap, ...lrcMap };
   localStorage.setItem("vibe_repo_lyrics_map", JSON.stringify(repoLyricsMap));
   localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
@@ -453,7 +467,7 @@ async function createGitHubRepo() {
   } else showToast("❌ Failed to create repo");
 }
 
-/* ================= SONG LIST & 3-DOTS MENU ================= */
+/* ================= SONG LIST, DETAILS MODAL & 3-DOTS MENU ================= */
 function renderSongList() {
   const q = $("searchInput").value.trim().toLowerCase(), sortBy = $("sortSelect").value;
   let list = [...allSongs];
@@ -461,7 +475,13 @@ function renderSongList() {
     const ids = new Set(playlists[activePlaylistFilter] || []);
     list = list.filter(s => ids.has(s.id));
   } else if (activeRepoFilter !== "ALL") list = list.filter(s => sameRepo(s.repo, activeRepoFilter));
-  if (q) list = list.filter(s => s.name.toLowerCase().includes(q) || s.repo.toLowerCase().includes(q));
+  if (q) {
+    list = list.filter(s => {
+      const det = getSongDetails(s);
+      const metaStr = det ? `${det.songName || ""} ${det.movie || ""} ${det.singer || ""} ${det.director || ""} ${det.year || ""}`.toLowerCase() : "";
+      return s.name.toLowerCase().includes(q) || s.repo.toLowerCase().includes(q) || metaStr.includes(q);
+    });
+  }
 
   if (sortBy === "az") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
   else if (sortBy === "za") list.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: "base" }));
@@ -471,13 +491,17 @@ function renderSongList() {
   if (!list.length) { $("songList").innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">No songs found</div>`; return; }
   const cur = allSongs[currentIndex], favs = new Set(playlists.Favorites || []);
   $("songList").innerHTML = list.map((s, idx) => {
-    const title = cleanSongDisplayName(s.fileName || s.name);
-    const hasLyc = songHasLyricsFile(s.repo, title);
+    const det = getSongDetails(s);
+    const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
+    const hasLyc = songHasLyricsFile(s.repo, cleanSongDisplayName(s.fileName || s.name));
+    const subParts = [s.isVideo ? '🎬 Video' : '🎵 Audio', s.repo];
+    if (det?.movie) subParts.push(det.movie);
+    if (det?.singer) subParts.push(det.singer);
     const esc = s.id.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     return `<div class="song-item ${cur && cur.id === s.id ? 'playing' : ''}" onclick="playSongById('${esc}')">
       <div class="song-info">
         <div class="song-name"><span class="song-name-text">${idx + 1}. ${title}</span>${hasLyc ? '<span class="lyc-tag">lyc</span>' : ''}</div>
-        <div class="song-sub">${s.isVideo ? '🎬 Video' : '🎵 Audio'} • ${s.repo}</div>
+        <div class="song-sub">${subParts.join(" • ")}</div>
       </div>
       <div class="song-actions">
         <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="event.stopPropagation();toggleFavorite('${esc}')">${favs.has(s.id) ? '❤️' : '🤍'}</button>
@@ -496,6 +520,61 @@ function openSongOptions(id) {
   openModal("songOptionsModal");
 }
 
+function openSongDetailsModal(songId) {
+  const s = allSongs.find(x => x.id === songId);
+  if (!s) return;
+  editingDetailsSongId = songId;
+  const det = getSongDetails(s) || {};
+  const fallbackTitle = cleanSongDisplayName(s.fileName || s.name);
+  $("detSongName").value = det.songName || fallbackTitle;
+  $("detMovieName").value = det.movie || "";
+  $("detSingerName").value = det.singer || "";
+  $("detDirectorName").value = det.director || "";
+  $("detMovieYear").value = det.year || "";
+  openModal("songDetailsModal");
+}
+
+async function saveSongDetails() {
+  const s = allSongs.find(x => x.id === editingDetailsSongId);
+  if (!s) return;
+  const det = {
+    songName: $("detSongName").value.trim(),
+    movie: $("detMovieName").value.trim(),
+    singer: $("detSingerName").value.trim(),
+    director: $("detDirectorName").value.trim(),
+    year: $("detMovieYear").value.trim()
+  };
+  const key = `${s.repo.toLowerCase()}/${cleanSongDisplayName(s.fileName || s.name).toLowerCase()}`;
+  songDetailsMap[key] = det;
+  localStorage.setItem("vibe_song_details_map", JSON.stringify(songDetailsMap));
+  closeAllModals();
+  renderSongList();
+
+  // If this song is currently loaded, update header & trigger smart lyrics search using new details
+  if (currentIndex >= 0 && allSongs[currentIndex].id === s.id) {
+    const title = det.songName || cleanSongDisplayName(s.fileName || s.name);
+    $("songTitle").textContent = title;
+    $("songSub").textContent = [det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.repo}`;
+    fetchAutoLyrics(title, activeMedia.duration || 0, s);
+  }
+
+  // Backup metadata JSON to GitHub repo
+  if (ghToken && s.repo !== "Local Phone") {
+    const repoSubset = {};
+    Object.keys(songDetailsMap).forEach(k => { if (k.startsWith(s.repo.toLowerCase() + "/")) repoSubset[k] = songDetailsMap[k]; });
+    try {
+      const api = `https://api.github.com/repos/${ghUser}/${s.repo}/contents/vibe_song_details.json`;
+      let sha = null;
+      const chk = await fetch(`${api}?t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
+      if (chk.ok) sha = (await chk.json()).sha;
+      const body = { message: "Update song details metadata", content: utf8ToBase64(JSON.stringify(repoSubset, null, 2)) };
+      if (sha) body.sha = sha;
+      await fetch(api, { method: "PUT", headers: ghHeaders(true), body: JSON.stringify(body) });
+    } catch (e) {}
+  }
+  showToast("✅ Song details saved!");
+}
+
 function triggerUploadLyricsForCurrentSong() {
   if (currentIndex < 0 || !allSongs[currentIndex]) return showToast("Play a song first!");
   targetLyricsUploadSong = allSongs[currentIndex];
@@ -507,6 +586,7 @@ async function songMenuAction(act) {
   closeAllModals();
   if (!s) return;
   if (act === "play") playSongById(s.id);
+  else if (act === "details") openSongDetailsModal(s.id);
   else if (act === "upload_lyrics") { targetLyricsUploadSong = s; $("songLyricsUploadInput").click(); }
   else if (act === "fav") toggleFavorite(s.id);
   else if (act === "playlist") {
@@ -570,7 +650,7 @@ async function renameOrMoveGitHubSong(s, targetRepo, newTitle) {
   } catch (e) { showToast("❌ Error updating"); }
 }
 
-/* ================= LYRICS UPLOAD, SYNC & SEARCH ================= */
+/* ================= MULTI-SOURCE LYRICS ENGINE (GITHUB .LRC + LRCLIB + LYRICS.OVH + PASTE) ================= */
 async function handleSongLyricsGitHubUpload(e) {
   const file = e.target.files[0]; e.target.value = "";
   const s = targetLyricsUploadSong;
@@ -612,6 +692,29 @@ async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText) {
       renderSongList(); showToast(`✅ Lyrics saved to ${repo}!`);
     } else showToast(`❌ GitHub save failed (${put.status})`);
   } catch (e) { showToast("❌ Network error"); }
+}
+
+async function savePastedLyricsToGitHub() {
+  const txt = $("pasteLyricsArea").value.trim();
+  if (!txt) return showToast("Paste lyrics text first!");
+  const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
+  if (!s) return showToast("Play a song first!");
+  const base = cleanSongDisplayName(s.fileName || s.name);
+  localStorage.setItem(`vibe_custom_lrc_${s.repo.toLowerCase()}_${base.toLowerCase()}`, txt);
+  renderLyricsContent(txt, "Custom Pasted Lyrics");
+  closeAllModals();
+  if (!lyricsVisible) toggleLyricsView();
+  if (ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, base, txt);
+  else showToast("✅ Lyrics saved locally!");
+}
+
+function openExternalGoogleLyrics() {
+  const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
+  const det = getSongDetails(s);
+  const query = det
+    ? `${det.songName || ""} ${det.movie || ""} ${det.singer || ""} lyrics`.trim()
+    : `${normalizeLyricQuery($("songTitle").textContent)} lyrics`;
+  window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
 }
 
 function syncActiveLyricLine(forceScroll = false) {
@@ -678,7 +781,10 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
   lyricsTimeOffset = isNaN(off) ? 0 : off;
   $("lyricsOffsetBadge").textContent = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
 
-  const cleanFull = cleanSongDisplayName(rawTitle), repo = songObj?.repo || "";
+  const cleanFull = cleanSongDisplayName(songObj?.fileName || rawTitle), repo = songObj?.repo || "";
+  const det = getSongDetails(songObj);
+
+  // 1. Custom Local or GitHub .lrc File
   if (repo) {
     const locKey = `vibe_custom_lrc_${repo.toLowerCase()}_${cleanFull.toLowerCase()}`;
     const loc = localStorage.getItem(locKey);
@@ -693,35 +799,66 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
     }
   }
 
-  const q = normalizeLyricQuery(rawTitle);
-  const pick = localStorage.getItem("vibe_lyr_pick_" + q.toLowerCase());
+  // 2. Saved Manual Pick
+  const baseQuery = det ? `${det.songName || cleanFull} ${det.movie || ""}`.trim() : normalizeLyricQuery(rawTitle);
+  const pick = localStorage.getItem("vibe_lyr_pick_" + baseQuery.toLowerCase());
   if (pick) { const p = JSON.parse(pick); return renderLyricsContent(p.syncedLyrics || p.plainLyrics || "", "Saved Pick"); }
 
-  $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching "${q}"...</div>`;
-  const words = q.split(" ").filter(Boolean);
-  const tries = [q, ...(words.length >= 4 ? [words.slice(0, 3).join(" ")] : []), ...(words.length >= 3 ? [words.slice(0, 2).join(" ")] : [])];
+  // 3. Source A: LRCLIB Multi-Query using Details (Song + Movie + Singer)
+  $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching LRCLIB & Lyrics.ovh for "${baseQuery}"...</div>`;
+  const tries = [];
+  if (det?.songName && det?.movie) tries.push(`${det.songName} ${det.movie}`);
+  if (det?.songName && det?.singer) tries.push(`${det.songName} ${det.singer}`);
+  if (det?.songName) tries.push(det.songName);
+  const norm = normalizeLyricQuery(rawTitle);
+  if (!tries.includes(norm)) tries.push(norm);
+  const words = norm.split(" ").filter(Boolean);
+  if (words.length >= 3) tries.push(words.slice(0, 2).join(" "));
+
   try {
     let cands = [];
     for (const qt of tries) {
       const r = await (await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(qt)}`)).json();
       if (Array.isArray(r) && r.length) { cands = r; break; }
     }
-    if (!cands.length) { $("lyricsBox").innerHTML = `<div style="padding-top:32px;color:var(--muted);font-size:13px;">Lyrics not found for "${q}"<br/><span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span></div>`; return; }
-    lastSearchResults = cands;
-    const qWords = q.toLowerCase().split(" ").filter(Boolean);
-    let best = cands[0], bestSc = -999;
-    for (const c of cands) {
-      let sc = c.syncedLyrics ? 40 : 0;
-      const hay = `${c.trackName || ""} ${c.albumName || ""} ${c.artistName || ""}`.toLowerCase();
-      let hits = 0;
-      qWords.forEach(w => { if (w.length >= 2 && hay.includes(w)) { hits++; sc += 18; } });
-      if (qWords.length && !hits) sc -= 50;
-      if (dur > 0 && c.duration) { const diff = Math.abs(c.duration - dur); sc += diff <= 4 ? 35 : (diff <= 9 ? 20 : (diff > 20 ? -25 : 0)); }
-      if (sc > bestSc) { bestSc = sc; best = c; }
+    if (cands.length) {
+      lastSearchResults = cands;
+      const qWords = `${baseQuery} ${det?.singer || ""}`.toLowerCase().split(" ").filter(Boolean);
+      let best = cands[0], bestSc = -999;
+      for (const c of cands) {
+        let sc = c.syncedLyrics ? 40 : 0;
+        const hay = `${c.trackName || ""} ${c.albumName || ""} ${c.artistName || ""}`.toLowerCase();
+        let hits = 0;
+        qWords.forEach(w => { if (w.length >= 2 && hay.includes(w)) { hits++; sc += 18; } });
+        if (qWords.length && !hits) sc -= 50;
+        if (dur > 0 && c.duration) { const diff = Math.abs(c.duration - dur); sc += diff <= 4 ? 35 : (diff <= 9 ? 20 : (diff > 20 ? -25 : 0)); }
+        if (sc > bestSc) { bestSc = sc; best = c; }
+      }
+      if (bestSc >= 0) {
+        return renderLyricsContent(best.syncedLyrics || best.plainLyrics || "", `LRCLIB • ${best.trackName || baseQuery}`);
+      }
     }
-    if (bestSc < 0) { $("lyricsBox").innerHTML = `<div style="padding-top:32px;color:var(--muted);font-size:13px;">No exact match for "${q}"<br/><span style="font-size:11px;">Use <b>🔍 Find</b> or <b>⬆️ .LRC</b> below</span></div>`; return; }
-    renderLyricsContent(best.syncedLyrics || best.plainLyrics || "", best.trackName || q);
-  } catch (e) { $("lyricsBox").innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below</div>`; }
+
+    // 4. Source B: Fallback to Lyrics.ovh API using Singer/Movie + Song Name
+    const artistParam = det?.singer || det?.movie || words[words.length - 1] || "";
+    const titleParam = det?.songName || words.slice(0, 2).join(" ") || norm;
+    if (artistParam && titleParam) {
+      const ovhRes = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artistParam)}/${encodeURIComponent(titleParam)}`);
+      if (ovhRes.ok) {
+        const ovhJson = await ovhRes.json();
+        if (ovhJson.lyrics && ovhJson.lyrics.trim()) {
+          return renderLyricsContent(ovhJson.lyrics.trim(), `Lyrics.ovh • ${titleParam}`);
+        }
+      }
+    }
+
+    $("lyricsBox").innerHTML = `<div style="padding-top:26px;color:var(--muted);font-size:13px;">
+      Lyrics not found in APIs for "${baseQuery}"<br/>
+      <span style="font-size:11px;">Add <b>ℹ️ Details</b> or tap <b>🔍 Find</b> to Google & Paste</span>
+    </div>`;
+  } catch (e) {
+    $("lyricsBox").innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below</div>`;
+  }
 }
 
 function renderLyricsContent(txt, badge = "") {
@@ -741,8 +878,11 @@ function renderLyricsContent(txt, badge = "") {
 }
 
 function openLyricsSearchModal() {
+  const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
+  const det = getSongDetails(s);
   const cur = $("songTitle").textContent;
-  $("manualLyricsInput").value = cur !== "No Song Selected" ? normalizeLyricQuery(cur) : "";
+  $("pasteLyricsArea").value = "";
+  $("manualLyricsInput").value = det ? `${det.songName || ""} ${det.movie || ""}`.trim() : (cur !== "No Song Selected" ? normalizeLyricQuery(cur) : "");
   openModal("lyricsSearchModal");
   if ($("manualLyricsInput").value) executeManualLyricsSearch();
 }
@@ -753,7 +893,7 @@ async function executeManualLyricsSearch() {
   $("lyricsCandidateList").innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;">Searching "${q}"...</div>`;
   try {
     const res = await (await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`)).json();
-    if (!Array.isArray(res) || !res.length) { $("lyricsCandidateList").innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">No results found.</div>`; return; }
+    if (!Array.isArray(res) || !res.length) { $("lyricsCandidateList").innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;">No API results. Use <b>🌐 Google Lyrics</b> above and paste into the box!</div>`; return; }
     lastSearchResults = res;
     $("lyricsCandidateList").innerHTML = res.slice(0, 15).map((r, i) => `<div class="lyr-candidate" onclick="selectLyricCandidate(${i})"><div style="font-weight:700;font-size:13px;">${r.trackName || q}</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">${r.artistName || "Unknown"} ${r.albumName ? "• " + r.albumName : ""} • ${formatTime(r.duration)} • ${r.syncedLyrics ? "⚡ Synced" : "📄 Plain"}</div></div>`).join("");
   } catch (e) { $("lyricsCandidateList").innerHTML = `<div style="color:var(--danger);font-size:12px;padding:10px;">Network error</div>`; }
@@ -779,11 +919,13 @@ function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (
 async function playAtIndex(idx, startSec = 0) {
   if (idx < 0 || idx >= allSongs.length) return;
   currentIndex = idx; shuffleHistory.add(idx);
-  const s = allSongs[idx], title = cleanSongDisplayName(s.fileName || s.name);
+  const s = allSongs[idx], det = getSongDetails(s);
+  const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
+  const sub = det ? ([det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`) : `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
   currentRawFallbackUrl = s.rawUrl || "";
   applyDynamicSongColor(title + s.id);
-  $("songTitle").textContent = title; $("songSub").textContent = `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
-  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
+  $("songTitle").textContent = title; $("songSub").textContent = sub;
+  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = sub;
 
   let url = s.url;
   try { const hit = await (await caches.open("vibe-offline-v1")).match(s.url); if (hit) url = URL.createObjectURL(await hit.blob()); } catch (e) {}
@@ -1079,7 +1221,8 @@ async function autoRenameMessySongs() {
       const idx = allSongs.findIndex(s => s.id.toLowerCase() === saved.id.toLowerCase());
       if (idx !== -1) {
         currentIndex = idx;
-        const s = allSongs[idx], title = cleanSongDisplayName(s.fileName || s.name);
+        const s = allSongs[idx], det = getSongDetails(s);
+        const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
         applyDynamicSongColor(title + s.id);
         $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
         $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
