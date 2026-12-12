@@ -241,11 +241,14 @@ function getCurrentAccentColor() {
   return val || "#00e676";
 }
 
+
+
 /* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function applySavedLogo() {
   const customSrc = localStorage.getItem("vibe_custom_logo");
   const fixedLogoSrc = customSrc || "logo.png";
-  const dynamicDisc = buildDynamicDiscSvg(getCurrentAccentColor());
+  const accentCol = getCurrentAccentColor();
+  const safeColor = encodeURIComponent(accentCol);
 
   ["headerLogoImg", "miniPlayerThumb", "discLogoImg"].forEach(id => {
     const el = $(id);
@@ -258,20 +261,42 @@ function applySavedLogo() {
   if ($("discLogoImg")) {
     $("discLogoImg").style.width = "84px";
     $("discLogoImg").style.height = "84px";
+    $("discLogoImg").style.borderRadius = "50%";
     $("discLogoImg").style.border = "2.5px solid #00E676";
     $("discLogoImg").style.boxShadow = "0 0 14px rgba(0, 230, 118, 0.45)";
+    $("discLogoImg").style.position = "relative";
+    $("discLogoImg").style.zIndex = "3";
   }
 
   const spikes = document.querySelector(".disc-spikes");
   if (spikes) spikes.style.display = "none";
 
+  const svgStr =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">` +
+    `<circle cx="120" cy="120" r="62" fill="none" stroke="${safeColor}" stroke-width="2.5" stroke-dasharray="2,7" opacity="0.65"/>` +
+    `<circle cx="120" cy="120" r="74" fill="none" stroke="${safeColor}" stroke-width="4.5" stroke-dasharray="3,7" opacity="0.85"/>` +
+    `<circle cx="120" cy="120" r="87" fill="none" stroke="${safeColor}" stroke-width="6" stroke-dasharray="4,8" opacity="0.95"/>` +
+    `<circle cx="120" cy="120" r="99" fill="none" stroke="${safeColor}" stroke-width="2.5" stroke-dasharray="2,8" opacity="0.55"/>` +
+    `<text x="114" y="20" fill="${safeColor}" font-size="14">♪</text>` +
+    `<text x="172" y="34" fill="${safeColor}" font-size="16">♫</text>` +
+    `<text x="208" y="80" fill="${safeColor}" font-size="14">♪</text>` +
+    `<text x="214" y="134" fill="${safeColor}" font-size="15">♫</text>` +
+    `<text x="190" y="188" fill="${safeColor}" font-size="16">♪</text>` +
+    `<text x="144" y="222" fill="${safeColor}" font-size="17">♫</text>` +
+    `<text x="84" y="224" fill="${safeColor}" font-size="14">♪</text>` +
+    `<text x="36" y="196" fill="${safeColor}" font-size="16">♫</text>` +
+    `<text x="12" y="148" fill="${safeColor}" font-size="15">♪</text>` +
+    `<text x="12" y="90" fill="${safeColor}" font-size="18">𝄞</text>` +
+    `<text x="44" y="40" fill="${safeColor}" font-size="14">♫</text>` +
+    `</svg>`;
+
   if ($("discSpinner")) {
-    $("discSpinner").style.width = "226px";
-    $("discSpinner").style.height = "226px";
+    $("discSpinner").style.width = "224px";
+    $("discSpinner").style.height = "224px";
     $("discSpinner").style.border = "none";
     $("discSpinner").style.boxShadow = "none";
-    $("discSpinner").style.background = "transparent";
-    $("discSpinner").style.backgroundImage = `url("${dynamicDisc}")`;
+    $("discSpinner").style.backgroundColor = "transparent";
+    $("discSpinner").style.backgroundImage = `url("data:image/svg+xml;utf8,${svgStr}")`;
     $("discSpinner").style.backgroundSize = "cover";
     $("discSpinner").style.backgroundPosition = "center";
   }
