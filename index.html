@@ -579,10 +579,10 @@
       <div id="playlistContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
     </div>
 
-    <!-- Repository Storage & Song Count Dashboard -->
+    <!-- Repository Storage, Song Count, Rename & Delete Dashboard -->
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="color:var(--accent);">💾 Repository Storage & Counts</h3>
+        <h3 style="color:var(--accent);">💾 Repository Storage & Manage</h3>
         <button class="tool-chip" onclick="refreshRepoStats(true)">🔄 Refresh</button>
       </div>
       <div id="repoStatsContainer" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;"></div>
@@ -713,7 +713,8 @@
   const DEFAULT_REPOS = ["My-songs"];
   let ghToken = localStorage.getItem("vibe_gh_token") || "";
   let ghUser = localStorage.getItem("vibe_gh_user") || DEFAULT_USER;
-  let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS));
+  let ghRepos = JSON.parse(localStorage.getItem("vibe_gh_repos") || JSON.stringify(DEFAULT_REPOS))
+    .map(r => r.trim().replace(/\s+/g, "-")).filter(Boolean);
   let tokenLockPin = localStorage.getItem("vibe_token_pin") || "";
 
   let allSongs = JSON.parse(localStorage.getItem("vibe_songs_cache") || "[]");
@@ -746,6 +747,10 @@
   const videoEl = document.getElementById("videoPlayer");
   const nextPreloader = document.getElementById("nextPreloader");
   var activeMedia = audioEl;
+
+  function sanitizeRepoName(raw) {
+    return raw.trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
+  }
 
   /* ================= TOKEN-ONLY PIN LOCK & HIDE ================= */
   function refreshTokenLockUI(forceLockedState) {
@@ -862,7 +867,7 @@
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2800);
   }
 
   /* ================= INFINITE DYNAMIC COLOR PER SONG ================= */
@@ -934,7 +939,7 @@
     }
   }
 
-  /* ================= GITHUB SYNC (WITH CACHE-BUSTER), STORAGE METER & SONG COUNT ================= */
+  /* ================= GITHUB SYNC (WITH CACHE-BUSTER), STORAGE METER & REPO RENAME/DELETE ================= */
   async function syncAllRepositories() {
     const headers = ghToken ? { Authorization: `token ${ghToken}` } : {};
     const bust = `t=${Date.now()}`;
@@ -1033,8 +1038,8 @@
       const pct = Math.min(100, (used / 1000) * 100).toFixed(1);
       const freeMB = Math.max(0, 1000 - used).toFixed(1);
       return `
-        <div style="background:var(--bg);padding:10px;border-radius:12px;border:1px solid var(--border);">
-          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+        <div style="background:var(--bg);padding:11px;border-radius:12px;border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;">
             <span>📁 ${r}</span>
             <span style="color:var(--accent);">${liveCount} Songs</span>
           </div>
@@ -1042,9 +1047,123 @@
             Used: <b>${used} MB</b> / 1000 MB &nbsp;|&nbsp; Balance: <b>${freeMB} MB</b>
           </div>
           <div class="meter-bar"><div class="meter-fill" style="width:${pct}%"></div></div>
+          <div style="display:flex;gap:8px;margin-top:9px;">
+            <button class="tool-chip" style="flex:1;padding:6px;" onclick="renameGitHubRepo('${r}')">✏️ Rename Repo</button>
+            <button class="tool-chip" style="flex:1;padding:6px;color:var(--danger);border-color:rgba(255,82,82,0.35);" onclick="deleteGitHubRepo('${r}')">🗑️ Delete Repo</button>
+          </div>
         </div>
       `;
     }).join("");
+  }
+
+  async function renameGitHubRepo(oldRepoName) {
+    if (!ghToken) {
+      showToast("Set GitHub Token in ⋮ Settings first!");
+      openModal("settingsModal");
+      return;
+    }
+    const rawNewName = prompt(`Enter new name for repository "${oldRepoName}":`, oldRepoName);
+    if (!rawNewName) return;
+    const newRepoName = sanitizeRepoName(rawNewName);
+    if (!newRepoName || newRepoName === oldRepoName) return;
+
+    showToast(`Renaming ${oldRepoName} → ${newRepoName} on GitHub...`);
+    try {
+      const res = await fetch(`https://api.github.com/repos/${ghUser}/${oldRepoName}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `token ${ghToken}`,
+          Accept: "application/vnd.github.v3+json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ name: newRepoName })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Rename failed (${res.status}): ${err.message || "Check token"}`);
+        return;
+      }
+
+      // 1. Update ghRepos list in localStorage
+      ghRepos = ghRepos.map(r => (r === oldRepoName ? newRepoName : r));
+      localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+
+      // 2. Update cached songs & URLs immediately
+      allSongs.forEach(s => {
+        if (s.repo === oldRepoName) {
+          s.repo = newRepoName;
+          s.id = `${newRepoName}/${s.fileName}`;
+          s.rawUrl = `https://raw.githubusercontent.com/${ghUser}/${newRepoName}/main/${encodeURIComponent(s.fileName)}`;
+          s.url = toFastCdnUrl(ghUser, newRepoName, s.fileName, s.size, s.rawUrl);
+        }
+      });
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+
+      // 3. Update playlist references
+      for (const pl of Object.keys(playlists)) {
+        playlists[pl] = (playlists[pl] || []).map(id =>
+          id.startsWith(`${oldRepoName}/`) ? id.replace(`${oldRepoName}/`, `${newRepoName}/`) : id
+        );
+      }
+      localStorage.setItem("vibe_playlists", JSON.stringify(playlists));
+
+      if (activeRepoFilter === oldRepoName) activeRepoFilter = newRepoName;
+      renderRepoChips();
+      renderSongList();
+      refreshRepoStats(false);
+      populateUploadRepoSelect();
+      showToast(`✅ Renamed to "${newRepoName}" on GitHub!`);
+    } catch (e) {
+      showToast("❌ Network error renaming repository");
+    }
+  }
+
+  async function deleteGitHubRepo(repoName) {
+    if (!ghToken) {
+      showToast("Set GitHub Token in ⋮ Settings first!");
+      openModal("settingsModal");
+      return;
+    }
+    if (!confirm(`⚠️ Delete "${repoName}" permanently from GitHub?\nAll songs inside "${repoName}" will be deleted forever!`)) return;
+    const typed = prompt(`Type "${repoName}" to confirm permanent deletion:`);
+    if (typed !== repoName) {
+      showToast("Deletion cancelled (name did not match)");
+      return;
+    }
+
+    showToast(`Deleting "${repoName}" from GitHub...`);
+    try {
+      const res = await fetch(`https://api.github.com/repos/${ghUser}/${repoName}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `token ${ghToken}`,
+          Accept: "application/vnd.github.v3+json"
+        }
+      });
+
+      if (res.status === 204 || res.ok) {
+        ghRepos = ghRepos.filter(r => r !== repoName);
+        localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
+
+        allSongs = allSongs.filter(s => s.repo !== repoName);
+        localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(s => s.repo !== "Local Phone")));
+
+        if (activeRepoFilter === repoName) activeRepoFilter = "ALL";
+        renderRepoChips();
+        renderSongList();
+        refreshRepoStats(false);
+        populateUploadRepoSelect();
+        showToast(`🗑️ "${repoName}" deleted from GitHub!`);
+      } else if (res.status === 403) {
+        showToast("❌ Token needs 'delete_repo' permission on GitHub!");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Delete failed (${res.status}): ${err.message || "Error"}`);
+      }
+    } catch (e) {
+      showToast("❌ Network error deleting repository");
+    }
   }
 
   /* ================= NATURAL A-Z & DATE SORTING + PER-SONG 3-DOTS MENU ================= */
@@ -1156,9 +1275,9 @@
       if (song.repo === "Local Phone") { showToast("Use Upload tab for local files"); return; }
       const otherRepos = ghRepos.filter(r => r !== song.repo);
       const targetRepo = prompt(`Move to which repo? (${otherRepos.join(", ") || ghRepos.join(", ")})`, otherRepos[0] || "");
-      if (!targetRepo || !targetRepo.trim() || targetRepo.trim() === song.repo) return;
+      if (!targetRepo || !targetRepo.trim() || sanitizeRepoName(targetRepo) === song.repo) return;
       const cleanBase = cleanSongDisplayName(song.fileName || song.name);
-      await renameOrMoveGitHubSong(song, targetRepo.trim(), cleanBase);
+      await renameOrMoveGitHubSong(song, sanitizeRepoName(targetRepo), cleanBase);
     } else if (action === "delete") {
       if (!ghToken) { showToast("Set GitHub Token in ⋮ Settings first!"); return; }
       if (song.repo === "Local Phone") {
@@ -1879,7 +1998,7 @@
 
   async function startBatchGitHubUpload() {
     const files = [...selectedBatchFiles];
-    const repo = document.getElementById("uploadRepoSelect").value;
+    const repo = sanitizeRepoName(document.getElementById("uploadRepoSelect").value);
     const status = document.getElementById("uploadStatusText");
     if (!ghToken) {
       showToast("Set GitHub Token in ⋮ Settings first!");
@@ -2144,7 +2263,7 @@
       localStorage.setItem("vibe_gh_token", ghToken);
     }
     ghUser = document.getElementById("ghUserInput").value.trim() || DEFAULT_USER;
-    ghRepos = document.getElementById("ghReposInput").value.split(",").map(s => s.trim()).filter(Boolean);
+    ghRepos = document.getElementById("ghReposInput").value.split(",").map(s => sanitizeRepoName(s)).filter(Boolean);
     localStorage.setItem("vibe_gh_user", ghUser);
     localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
     closeModal("settingsModal");
@@ -2153,7 +2272,8 @@
   }
 
   async function createGitHubRepo() {
-    const name = document.getElementById("newRepoNameInput").value.trim();
+    const rawName = document.getElementById("newRepoNameInput").value;
+    const name = sanitizeRepoName(rawName);
     if (!ghToken || !name) {
       showToast("Enter Token & Repo Name");
       return;
@@ -2164,17 +2284,20 @@
       body: JSON.stringify({ name, auto_init: true, private: false })
     });
     if (res.ok) {
-      ghRepos.push(name);
+      if (!ghRepos.includes(name)) ghRepos.push(name);
       localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
-      showToast(`Created repo: ${name}`);
+      document.getElementById("newRepoNameInput").value = "";
+      showToast(`✅ Created repo: ${name}`);
       syncAllRepositories();
     } else {
-      showToast("Failed to create repo");
+      const err = await res.json().catch(() => ({}));
+      showToast(`❌ Failed: ${err.message || "Could not create repo"}`);
     }
   }
 
   /* ================= BOOT & RESTORE LAST PLAYED POSITION ================= */
   (async function init() {
+    localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
     renderRepoChips();
     renderSongList();
     await syncAllRepositories();
