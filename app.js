@@ -87,6 +87,7 @@ function fileToBase64(file) {
 
 /* ================= ANDROID EDGE-SWIPE BACK NAVIGATION ================= */
 window.handleNativeBack = function() {
+  if (document.body.classList.contains("in-system-pip")) return true;
   if (document.querySelector(".modal-backdrop.open")) { closeAllModals(); return true; }
   if ($("videoBox").classList.contains("fullscreen-mode")) { toggleVideoFullscreen(); return true; }
   if ($("lyricsWrapper").classList.contains("immersive")) {
@@ -233,7 +234,7 @@ function mountFloatingNotes() {
 mountFloatingNotes();
 
 let audioCtx = null, gainNode = null, pannerNode = null, analyserNode = null, freqData = null;
-let audioSrcDone = false, videoSrcDone = false, panTimer = null, panAngle = 0, pulseTimer = null, pulsePhase = 0;
+let audioSrcDone = false, panTimer = null, panAngle = 0, pulseTimer = null, pulsePhase = 0;
 
 function sync8DInputsUI() {
   if ($("d8SpeedBox")) $("d8SpeedBox").value = d8SpeedVal.toFixed(1);
@@ -356,6 +357,7 @@ function updateBottomMiniPlayer() {
 }
 
 function switchTab(tab, fromPop = false) {
+  if (document.body.classList.contains("in-system-pip")) return;
   activeTab = tab;
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
@@ -731,7 +733,7 @@ async function songMenuAction(act) {
     });
     if (res.ok) {
       allSongs = allSongs.filter(x => x.id !== s.id);
-      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => s.repo !== "Local Phone")));
       renderRepoChips(); renderSongList(); refreshRepoStats(false); showToast("🗑️ Deleted!");
     } else showToast("❌ Delete failed");
   }
@@ -1021,8 +1023,6 @@ async function selectLyricCandidate(i) {
 }
 
 /* ================= PLAYBACK, VIDEO, PIP & EXTERNAL STREAM ================= */
-let queuedExternalMediaArgs = null;
-
 function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (i !== -1) playAtIndex(i); }
 
 async function playAtIndex(idx, startSec = 0) {
@@ -1050,6 +1050,7 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
   $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
 
   if (isVid) {
+    if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("discVisual").style.display = "none";
     $("lyricsWrapper").style.display = "none";
     $("lyricsWrapper").classList.remove("immersive");
@@ -1091,13 +1092,20 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
 window.playExternalStream = function(url, name, mime) {
   if (!url) return;
   if (!$("songTitle") || !videoEl) {
-    queuedExternalMediaArgs = [url, name, mime];
+    window.__pendingExternalMedia = [url, name, mime];
     return;
   }
   const isVid = (mime && mime.toLowerCase().startsWith("video/")) || /\.(mp4|mkv|webm|mov|avi|3gp|m4v)$/i.test(name || url);
   const title = cleanSongDisplayName(name || "External Media");
   currentRawFallbackUrl = "";
   applyDynamicSongColor(title + Date.now());
+  if (activeTab !== "home") {
+    activeTab = "home";
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+    $("view-home").classList.add("active");
+    $("nav-home").classList.add("active");
+  }
   $("songTitle").textContent = title;
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   $("miniPlayerTitle").textContent = title;
@@ -1108,14 +1116,6 @@ window.playExternalStream = function(url, name, mime) {
     videoEl.volume = 1.0;
   }
   updateBottomMiniPlayer();
-};
-
-window.flushPendingExternalMedia = function() {
-  if (queuedExternalMediaArgs) {
-    const args = queuedExternalMediaArgs;
-    queuedExternalMediaArgs = null;
-    window.playExternalStream(args[0], args[1], args[2]);
-  }
 };
 
 function togglePlay() {
@@ -1257,7 +1257,7 @@ async function toggleVideoFullscreen() {
 
 window.onNativePiPChanged = p => {
   document.body.classList.toggle("in-system-pip", !!p);
-  if (isVideoMode || window.isVideoMode) {
+  if (window.isVideoMode || isVideoMode) {
     if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("videoBox").style.display = "block";
     $("discVisual").style.display = "none";
@@ -1400,25 +1400,29 @@ async function autoRenameMessySongs() {
 (async function init() {
   sync8DInputsUI();
   renderRepoChips(); renderSongList();
-  if (typeof window.flushPendingExternalMedia === "function") {
-    window.flushPendingExternalMedia();
+  if (Array.isArray(window.__pendingExternalMedia)) {
+    const q = window.__pendingExternalMedia;
+    window.__pendingExternalMedia = null;
+    window.playExternalStream(q[0], q[1], q[2]);
   }
   await discoverSongRepos(false);
   await syncAllRepositories();
   try {
-    const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
-    if (saved?.id) {
-      const idx = allSongs.findIndex(s => s.id.toLowerCase() === saved.id.toLowerCase());
-      if (idx !== -1) {
-        currentIndex = idx;
-        const s = allSongs[idx], det = getSongDetails(s);
-        const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
-        applyDynamicSongColor(title + s.id);
-        $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
-        $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
-        activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
-        activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
-        renderSongList(); updateBottomMiniPlayer();
+    if (!window.isVideoMode && !activeMedia.src) {
+      const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
+      if (saved?.id) {
+        const idx = allSongs.findIndex(s => s.id.toLowerCase() === saved.id.toLowerCase());
+        if (idx !== -1) {
+          currentIndex = idx;
+          const s = allSongs[idx], det = getSongDetails(s);
+          const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
+          applyDynamicSongColor(title + s.id);
+          $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
+          $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
+          activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
+          activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
+          renderSongList(); updateBottomMiniPlayer();
+        }
       }
     }
   } catch (e) {}
