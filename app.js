@@ -199,33 +199,23 @@ async function saveSelectedReposAndSync() {
 }
 
 
-const GREEN_LOGO_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect width="200" height="200" rx="100" fill="#06090e"/>
-  <circle cx="100" cy="100" r="76" fill="none" stroke="#00e676" stroke-width="9" opacity="0.35"/>
-  <circle cx="100" cy="100" r="54" fill="none" stroke="#00e676" stroke-width="11"/>
-  <circle cx="100" cy="100" r="32" fill="none" stroke="#00e676" stroke-width="10"/>
-  <circle cx="100" cy="100" r="12" fill="#00e676"/>
-</svg>
-`);
-
 function buildDynamicDiscSvg(accentCol = "#00e676") {
   return "data:image/svg+xml;utf8," + encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
-  <circle cx="130" cy="130" r="74" fill="none" stroke="${accentCol}" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.65"/>
-  <circle cx="130" cy="130" r="90" fill="none" stroke="${accentCol}" stroke-width="4.5" stroke-dasharray="3.5 8" opacity="0.88"/>
-  <circle cx="130" cy="130" r="106" fill="none" stroke="${accentCol}" stroke-width="3" stroke-dasharray="2 9" opacity="0.5"/>
-  <text x="122" y="22" fill="#f5d0fe" font-size="15">♪</text>
-  <text x="184" y="36" fill="#fbcfe8" font-size="17">♫</text>
-  <text x="224" y="84" fill="#e9d5ff" font-size="15">♪</text>
-  <text x="232" y="142" fill="#fbcfe8" font-size="16">♫</text>
-  <text x="208" y="200" fill="#f5d0fe" font-size="17">♪</text>
-  <text x="158" y="238" fill="#fbcfe8" font-size="18">♫</text>
-  <text x="94" y="242" fill="#e9d5ff" font-size="15">♪</text>
-  <text x="44" y="216" fill="#f5d0fe" font-size="17">♫</text>
-  <text x="14" y="164" fill="#fbcfe8" font-size="16">♪</text>
-  <text x="14" y="100" fill="#e9d5ff" font-size="18">𝄞</text>
-  <text x="48" y="44" fill="#fbcfe8" font-size="15">♫</text>
+  <circle cx="130" cy="130" r="76" fill="none" stroke="${accentCol}" stroke-width="2.5" stroke-dasharray="2 7" opacity="0.65"/>
+  <circle cx="130" cy="130" r="92" fill="none" stroke="${accentCol}" stroke-width="4.5" stroke-dasharray="3.5 8" opacity="0.88"/>
+  <circle cx="130" cy="130" r="108" fill="none" stroke="${accentCol}" stroke-width="3" stroke-dasharray="2 9" opacity="0.5"/>
+  <text x="122" y="22" fill="${accentCol}" font-size="15">♪</text>
+  <text x="184" y="36" fill="${accentCol}" font-size="17">♫</text>
+  <text x="224" y="84" fill="${accentCol}" font-size="15">♪</text>
+  <text x="232" y="142" fill="${accentCol}" font-size="16">♫</text>
+  <text x="208" y="200" fill="${accentCol}" font-size="17">♪</text>
+  <text x="158" y="238" fill="${accentCol}" font-size="18">♫</text>
+  <text x="94" y="242" fill="${accentCol}" font-size="15">♪</text>
+  <text x="44" y="216" fill="${accentCol}" font-size="17">♫</text>
+  <text x="14" y="164" fill="${accentCol}" font-size="16">♪</text>
+  <text x="14" y="100" fill="${accentCol}" font-size="18">𝄞</text>
+  <text x="48" y="44" fill="${accentCol}" font-size="15">♫</text>
 </svg>
 `);
 }
@@ -238,35 +228,26 @@ function getCurrentAccentColor() {
 /* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function applySavedLogo() {
   const customSrc = localStorage.getItem("vibe_custom_logo");
-  const accentCol = getCurrentAccentColor();
-  const dynamicDisc = buildDynamicDiscSvg(accentCol);
-  const greenLogoSrc = customSrc || GREEN_LOGO_SVG;
-  const baseSrc = customSrc || "logo.png";
+  const fixedLogoSrc = customSrc || "logo.png";
+  const dynamicDisc = buildDynamicDiscSvg(getCurrentAccentColor());
 
-  if ($("headerLogoImg")) {
-    $("headerLogoImg").style.display = "block";
-    $("headerLogoImg").src = baseSrc;
-  }
-  if ($("miniPlayerThumb")) {
-    $("miniPlayerThumb").style.display = "block";
-    $("miniPlayerThumb").src = baseSrc;
-  }
+  ["headerLogoImg", "miniPlayerThumb", "discLogoImg"].forEach(id => {
+    const el = $(id);
+    if (el) {
+      el.style.display = "block";
+      el.src = fixedLogoSrc;
+    }
+  });
+
   if ($("discSpinner")) {
     $("discSpinner").style.backgroundImage = `url("${dynamicDisc}")`;
     $("discSpinner").style.backgroundSize = "cover";
     $("discSpinner").style.backgroundPosition = "center";
   }
-  if ($("discLogoImg")) {
-    $("discLogoImg").style.display = "block";
-    $("discLogoImg").src = greenLogoSrc;
-  }
 }
 
+
  
-
-  
-
-
 
 
 function changeCustomLogo(e) {
