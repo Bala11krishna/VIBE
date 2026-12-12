@@ -19,6 +19,7 @@ let selectedMenuSongId = null, editingDetailsSongId = null, targetLyricsUploadSo
 
 let currentIndex = -1, currentRawFallbackUrl = "";
 var isVideoMode = false;
+window.isVideoMode = false;
 let isShuffle = false, shuffleHistory = new Set(), isRepeat = false;
 let playbackSpeed = 1.0, audioBoostLevel = 1.0, is8DAudio = false, videoLocked = false, videoFitMode = "contain";
 let d8SpeedVal = parseFloat(localStorage.getItem("vibe_8d_speed") || "2.0");
@@ -30,6 +31,7 @@ const audioEl = $("audioPlayer");
 const videoEl = $("videoPlayer");
 const nextPreloader = $("nextPreloader");
 var activeMedia = audioEl;
+window.activeMedia = activeMedia;
 window.videoPlayer = videoEl;
 
 const sanitizeRepoName = raw => raw.trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
@@ -259,7 +261,7 @@ function on8DSpeedInput(raw) {
 }
 
 function ensureAudioBoost(el, allowCapture = true) {
-  if (!allowCapture) return;
+  if (!allowCapture || el === videoEl) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -282,7 +284,6 @@ function ensureAudioBoost(el, allowCapture = true) {
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     if (el === audioEl && !audioSrcDone) { audioCtx.createMediaElementSource(audioEl).connect(gainNode); audioSrcDone = true; }
-    else if (el === videoEl && !videoSrcDone) { audioCtx.createMediaElementSource(videoEl).connect(gainNode); videoSrcDone = true; }
   } catch (e) {}
 }
 
@@ -1068,8 +1069,9 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
 
   $("bufferBadge").classList.add("show");
   activeMedia.src = url;
+  activeMedia.load();
   activeMedia.playbackRate = playbackSpeed;
-  if (allowAudioGraph) ensureAudioBoost(activeMedia, true);
+  if (allowAudioGraph && !isVid) ensureAudioBoost(activeMedia, true);
 
   let lyrDone = false;
   const loadLyr = d => { if (!lyrDone && !isVid) { lyrDone = true; fetchAutoLyrics(title, d, songObj); } };
@@ -1093,7 +1095,6 @@ window.playExternalStream = function(url, name, mime) {
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   $("miniPlayerTitle").textContent = title;
   $("miniPlayerSub").textContent = "File Manager";
-  // Do not route external File Manager streams through AudioContext capture so audio never mutes
   setupMediaMode(isVid, url, title, 0, { name: title, fileName: name, repo: "Local Phone" }, false);
   if (isVid) {
     videoEl.muted = false;
@@ -1241,7 +1242,7 @@ async function toggleVideoFullscreen() {
 
 window.onNativePiPChanged = p => {
   document.body.classList.toggle("in-system-pip", !!p);
-  if (isVideoMode) {
+  if (isVideoMode || window.isVideoMode) {
     if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("videoBox").style.display = "block";
     $("discVisual").style.display = "none";
@@ -1382,6 +1383,9 @@ async function autoRenameMessySongs() {
 (async function init() {
   sync8DInputsUI();
   renderRepoChips(); renderSongList();
+  if (typeof window.flushPendingExternalMedia === "function") {
+    window.flushPendingExternalMedia();
+  }
   await discoverSongRepos(false);
   await syncAllRepositories();
   try {
