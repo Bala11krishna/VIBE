@@ -96,9 +96,9 @@ body.in-system-pip #videoPlayer {
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: 1px; }
 .brand-logo-wrap {
   width: 32px; height: 32px; border-radius: 50%;
-  border: 2px solid var(--accent); box-shadow: 0 0 14px var(--accent-glow);
+  border: 2px solid #00E676; box-shadow: 0 0 12px rgba(0, 230, 118, 0.35);
   overflow: hidden; display: flex; align-items: center; justify-content: center;
-  background: #0A1018; transition: all 0.6s ease;
+  background: #0A1018;
 }
 .brand-logo-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .top-actions { display: flex; align-items: center; gap: 8px; }
@@ -129,34 +129,47 @@ body.in-system-pip #videoPlayer {
 }
 .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
-/* Player Card & Large Borderless Dotted Ring + Dynamic Logo */
+/* Player Card & Enlarged Inner Dotted Disc + Fixed Green Center Logo */
 .player-card {
   margin: 8px 16px 14px; background: linear-gradient(160deg, var(--surface) 0%, #090D14 100%);
   border: 1px solid var(--border); border-radius: 22px; padding: 16px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 24px var(--accent-soft);
   transition: box-shadow 0.6s ease, border-color 0.6s ease; position: relative;
 }
-
 .stage {
   position: relative; width: 100%; min-height: 276px; border-radius: 16px; overflow: hidden;
-  background: radial-gradient(circle at center, var(--accent-soft) 0%, #04070B 74%);
+  background: radial-gradient(circle at center, var(--accent-soft) 0%, #04070B 75%);
   border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
 }
 .disc-wrap {
-  position: relative; width: 256px; height: 256px;
+  position: relative; width: 260px; height: 260px;
   display: flex; align-items: center; justify-content: center;
 }
 .disc-aura {
-  position: absolute; width: 210px; height: 210px; border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-glow) 0%, var(--accent-soft) 55%, transparent 75%);
+  position: absolute; width: 215px; height: 215px; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, var(--accent-soft) 55%, transparent 78%);
   filter: blur(14px); opacity: 0.45;
   transform: scale(var(--pulse-scale));
   transition: transform 0.07s linear, opacity 0.12s linear;
   pointer-events: none;
 }
-.disc-spikes { display: none !important; }
+.disc-spikes {
+  position: absolute; width: 236px; height: 236px; border-radius: 50%;
+  background: repeating-conic-gradient(
+    from var(--ring-spin),
+    var(--accent) 0deg 2.2deg,
+    transparent 2.2deg 12deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), rgba(0,0,0,0.95) calc(100% - 10px), transparent calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), rgba(0,0,0,0.95) calc(100% - 10px), transparent calc(100% - 1px));
+  opacity: 0.35;
+  transform: scale(var(--ring-scale));
+  transition: transform 0.07s linear, opacity 0.12s linear;
+  pointer-events: none;
+}
 .disc-wrap.active-beat .disc-aura { opacity: 0.9; }
+.disc-wrap.active-beat .disc-spikes { opacity: 0.92; }
 
 .floating-note {
   position: absolute; left: 50%; top: 50%;
@@ -167,11 +180,11 @@ body.in-system-pip #videoPlayer {
   animation-play-state: paused;
 }
 .disc-wrap.active-beat .floating-note { animation-play-state: running; }
-.floating-note.n1 { --tx: -92px; --ty: -82px; --rot: -18deg; animation-delay: 0s; }
-.floating-note.n2 { --tx: 94px; --ty: -74px; --rot: 20deg; animation-delay: 0.55s; font-size: 18px; }
-.floating-note.n3 { --tx: -96px; --ty: 66px; --rot: -14deg; animation-delay: 1.1s; font-size: 15px; }
-.floating-note.n4 { --tx: 92px; --ty: 72px; --rot: 16deg; animation-delay: 1.65s; font-size: 17px; }
-.floating-note.n5 { --tx: 0px; --ty: -104px; --rot: 8deg; animation-delay: 2.1s; font-size: 14px; }
+.floating-note.n1 { --tx: -94px; --ty: -82px; --rot: -18deg; animation-delay: 0s; }
+.floating-note.n2 { --tx: 96px; --ty: -74px; --rot: 20deg; animation-delay: 0.55s; font-size: 18px; }
+.floating-note.n3 { --tx: -98px; --ty: 68px; --rot: -14deg; animation-delay: 1.1s; font-size: 15px; }
+.floating-note.n4 { --tx: 94px; --ty: 74px; --rot: 16deg; animation-delay: 1.65s; font-size: 17px; }
+.floating-note.n5 { --tx: 0px; --ty: -106px; --rot: 8deg; animation-delay: 2.1s; font-size: 14px; }
 
 @keyframes noteFloat {
   0% { transform: translate(-50%, -50%) scale(0.5) rotate(0deg); opacity: 0; }
@@ -181,7 +194,7 @@ body.in-system-pip #videoPlayer {
 }
 
 .disc {
-  position: relative; width: 216px; height: 216px; border-radius: 50%;
+  position: relative; width: 204px; height: 204px; border-radius: 50%;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -192,18 +205,14 @@ body.in-system-pip #videoPlayer {
 }
 .disc.playing { animation-play-state: running; }
 .disc-logo {
-  width: 96px; height: 96px; border-radius: 50%;
+  width: 82px; height: 82px; border-radius: 50%;
   object-fit: cover; display: block !important;
-  border: 2.5px solid #00e676;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.45);
-  background: #06090e;
+  border: 2.5px solid #00E676;
+  box-shadow: 0 0 14px rgba(0, 230, 118, 0.45);
+  background: #06090E;
   z-index: 3;
 }
 .disc-hole { display: none; }
-
-
-
-
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
 .buffer-badge {
@@ -336,7 +345,7 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15p
 }
 .bottom-mini-player.show { display: flex; }
 .mini-track-info { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; cursor: pointer; }
-.mini-disc-thumb { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--accent); object-fit: cover; flex-shrink: 0; animation: spin 14s linear infinite; animation-play-state: paused; }
+.mini-disc-thumb { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #00E676; object-fit: cover; flex-shrink: 0; animation: spin 14s linear infinite; animation-play-state: paused; }
 .mini-disc-thumb.playing { animation-play-state: running; }
 .mini-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-sub { font-size: 10px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
