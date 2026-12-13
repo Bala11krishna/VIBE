@@ -226,6 +226,7 @@
       <button class="menu-option-btn" onclick="songMenuAction('play')">▶️ Play Now</button>
       <button class="menu-option-btn" style="border-color:var(--accent);color:var(--accent);" onclick="songMenuAction('details')">ℹ️ Song Details (Movie, Singer, Director, Year)</button>
       <button class="menu-option-btn" style="border-color:var(--accent);color:var(--accent);" onclick="songMenuAction('upload_lyrics')">📝 Upload Lyrics (.lrc / .srt / .txt) to GitHub</button>
+      <button class="menu-option-btn" style="border-color:var(--accent);color:var(--accent);" onclick="songMenuAction('sync_lyrics')">🎵 Sync Lyrics Studio (Tap & Upload .LRC)</button>
       <button class="menu-option-btn" id="optFavBtn" onclick="songMenuAction('fav')">❤️ Toggle Favorite</button>
       <button class="menu-option-btn" onclick="songMenuAction('playlist')">➕ Add to Custom Playlist</button>
       <button class="menu-option-btn" onclick="songMenuAction('offline')">⬇️ Save Song Offline</button>
@@ -302,6 +303,65 @@
     </div>
   </div>
 
+<!-- Lyrics Sync Studio Modal -->
+<div class="modal-backdrop" id="lyricsSyncModal" onclick="if(event.target===this)closeAllModals()">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <h3 style="color:var(--accent);">🎵 Lyrics Sync Studio</h3>
+        <div id="syncStudioSongLabel" style="font-size:11px;color:var(--muted);">No song selected</div>
+      </div>
+      <button class="v-pill" onclick="closeAllModals()">✕</button>
+    </div>
+
+    <div class="sync-player-bar">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="tool-chip" onclick="syncStudioSeek(-2)">-2s</button>
+          <button type="button" class="tool-chip on" id="syncStudioPlayBtn" onclick="syncStudioTogglePlay()">▶ Play</button>
+          <button type="button" class="tool-chip" onclick="syncStudioSeek(2)">+2s</button>
+        </div>
+        <div id="syncStudioTimeLabel" style="font-family:monospace;font-size:12px;color:var(--accent);font-weight:700;">00:00.00</div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(0.75)">0.75x</button>
+        <button type="button" class="tool-chip on" id="syncSpeed1Btn" onclick="syncStudioSetSpeed(1)">1x</button>
+        <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(1.25)">1.25x</button>
+      </div>
+    </div>
+
+    <div id="syncStudioEditBox" style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+        <span>Paste lyrics (one line per sentence):</span>
+        <span id="syncProgressText" style="color:var(--accent);font-weight:700;">0/0</span>
+      </div>
+      <textarea id="syncLyricsTextarea" class="input-field" rows="5" placeholder="Paste song lyrics line by line..."></textarea>
+      <button type="button" class="btn-primary" onclick="startSyncLinesFromEditor()">⚡ Start Tap-to-Sync</button>
+    </div>
+
+    <div id="syncStudioLinesBox" style="display:none;margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <button type="button" class="tool-chip" onclick="backToSyncLyricsEditor()">✏️ Edit Lines</button>
+        <button type="button" class="tool-chip" style="color:var(--danger);" onclick="clearSyncTimestamps()">Clear Times</button>
+      </div>
+      <div id="syncLinesList" class="sync-lines-list"></div>
+      <button type="button" class="btn-primary" style="margin-top:8px;" onclick="stampNextSyncLine()">👇 TAP TO SYNC NEXT LINE</button>
+    </div>
+
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;">.LRC Preview:</div>
+      <pre id="syncLrcPreview" class="sync-lrc-preview">[00:00.00] Synced lyrics preview...</pre>
+      <button type="button" class="btn-primary" style="margin-top:8px;" onclick="uploadSyncedLyricsDirectToGitHub()">☁️ Upload .LRC to GitHub</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="copyGeneratedSyncLrc()">📋 Copy LRC</button>
+        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="downloadGeneratedSyncLrc()">⬇️ Download .lrc</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+  
   <!-- Settings, Coupled 8D & Auto Songs-Repo Selector Modal -->
   <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeAllModals()">
     <div class="modal-sheet">
