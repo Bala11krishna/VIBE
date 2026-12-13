@@ -519,6 +519,7 @@ function openModal(id) {
 }
 
 function closeAllModals() {
+  try { syncStudioMedia.pause(); clearInterval(syncStudioTimer); } catch (e) {}
   document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
   if (tokenLockPin && ghToken) refreshTokenLockUI(true);
 }
@@ -840,6 +841,7 @@ async function songMenuAction(act) {
   if (act === "play") playSongById(s.id);
   else if (act === "details") openSongDetailsModal(s.id);
   else if (act === "upload_lyrics") { targetLyricsUploadSong = s; $("songLyricsUploadInput").click(); }
+  else if (act === "sync_lyrics") { openLyricsSyncStudio(s.id); }
   else if (act === "fav") toggleFavorite(s.id);
   else if (act === "playlist") {
     const names = Object.keys(playlists).filter(n => n !== "Favorites");
@@ -944,6 +946,234 @@ async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText) {
       renderSongList(); showToast(`✅ Lyrics saved to ${repo}!`);
     } else showToast(`❌ GitHub save failed (${put.status})`);
   } catch (e) { showToast("❌ Network error"); }
+}
+
+/* ================= LYRICS SYNC STUDIO (DIRECT SONG + GITHUB UPLOAD) ================= */
+let syncStudioSong = null;
+let syncStudioLines = [];
+let syncStudioActiveIdx = 0;
+let syncStudioMedia = new Audio();
+syncStudioMedia.preload = "metadata";
+let syncStudioTimer = null;
+
+function formatSyncStamp(sec) {
+  if (sec === null || isNaN(sec) || sec < 0) return "[--:--.--]";
+  const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+  const ss = String(Math.floor(sec % 60)).padStart(2, "0");
+  const xx = String(Math.floor((sec - Math.floor(sec)) * 100)).padStart(2, "0");
+  return `[${mm}:${ss}.${xx}]`;
+}
+
+function buildSyncLrcText() {
+  if (!syncStudioSong) return "[00:00.00] Synced lyrics preview...";
+  const base = cleanSongDisplayName(syncStudioSong.fileName || syncStudioSong.name);
+  const timed = syncStudioLines
+    .filter(l => l.time !== null)
+    .sort((a, b) => a.time - b.time)
+    .map(l => `${formatSyncStamp(l.time)} ${l.text}`);
+  if (!timed.length) return "[00:00.00] Tap lines to stamp lyrics...";
+  return [`[ti:${base}]`, `[by:VIBE LRC Sync Studio]`, "", ...timed].join("\n");
+}
+
+function refreshSyncStudioUI() {
+  if (!$("lyricsSyncModal")) return;
+  const cur = syncStudioMedia.currentTime || 0;
+  if ($("syncStudioTimeLabel")) {
+    const mm = String(Math.floor(cur / 60)).padStart(2, "0");
+    const ss = String(Math.floor(cur % 60)).padStart(2, "0");
+    const xx = String(Math.floor((cur - Math.floor(cur)) * 100)).padStart(2, "0");
+    $("syncStudioTimeLabel").textContent = `${mm}:${ss}.${xx}`;
+  }
+  if ($("syncStudioPlayBtn")) {
+    $("syncStudioPlayBtn").textContent = syncStudioMedia.paused ? "▶ Play" : "⏸ Pause";
+  }
+  const doneCnt = syncStudioLines.filter(l => l.time !== null).length;
+  if ($("syncProgressText")) $("syncProgressText").textContent = `${doneCnt}/${syncStudioLines.length}`;
+  if ($("syncLrcPreview")) $("syncLrcPreview").textContent = buildSyncLrcText();
+}
+
+function renderSyncStudioLines() {
+  const box = $("syncLinesList");
+  if (!box) return;
+  box.innerHTML = syncStudioLines.map((item, idx) => {
+    const activeCls = idx === syncStudioActiveIdx ? "active" : "";
+    const disabledAttr = item.time === null ? "disabled style='opacity:0.4'" : "";
+    return `<div class="sync-line-card ${activeCls}" id="syncCard_${idx}">
+      <div class="sync-line-tap" onclick="stampSyncLineAt(${idx})">
+        <span class="sync-line-time">${formatSyncStamp(item.time)}</span>
+        <div class="sync-line-text">${idx + 1}. ${item.text}</div>
+      </div>
+      <div class="sync-line-actions">
+        <button type="button" class="sync-adj-btn" ${disabledAttr} onclick="event.stopPropagation();adjustSyncLineTime(${idx}, -0.2)">-0.2s</button>
+        <button type="button" class="sync-adj-btn" ${disabledAttr} onclick="event.stopPropagation();adjustSyncLineTime(${idx}, 0.2)">+0.2s</button>
+        <button type="button" class="sync-adj-btn" ${disabledAttr} onclick="event.stopPropagation();clearSyncLineTime(${idx})">✕</button>
+      </div>
+    </div>`;
+  }).join("");
+  refreshSyncStudioUI();
+}
+
+function openLyricsSyncStudio(songId) {
+  const s = allSongs.find(x => x.id === songId);
+  if (!s) return;
+  syncStudioSong = s;
+  const base = cleanSongDisplayName(s.fileName || s.name);
+  if ($("syncStudioSongLabel")) $("syncStudioSongLabel").textContent = `${base} • ${s.repo}`;
+
+  const existingLrc = localStorage.getItem(`vibe_custom_lrc_${s.repo.toLowerCase()}_${base.toLowerCase()}`) || "";
+  if ($("syncLyricsTextarea")) {
+    $("syncLyricsTextarea").value = existingLrc || "";
+  }
+
+  if ($("syncStudioEditBox")) $("syncStudioEditBox").style.display = "block";
+  if ($("syncStudioLinesBox")) $("syncStudioLinesBox").style.display = "none";
+
+  try {
+    activeMedia.pause();
+    setPlayIcons(false);
+  } catch (e) {}
+
+  syncStudioMedia.src = s.url || s.rawUrl || "";
+  syncStudioMedia.currentTime = 0;
+  syncStudioMedia.playbackRate = 1.0;
+  syncStudioMedia.load();
+
+  clearInterval(syncStudioTimer);
+  syncStudioTimer = setInterval(refreshSyncStudioUI, 100);
+  openModal("lyricsSyncModal");
+  refreshSyncStudioUI();
+}
+
+function syncStudioTogglePlay() {
+  if (!syncStudioMedia.src) return showToast("Song audio not available");
+  if (syncStudioMedia.paused) syncStudioMedia.play().catch(() => {});
+  else syncStudioMedia.pause();
+  refreshSyncStudioUI();
+}
+
+function syncStudioSeek(deltaSec) {
+  if (!syncStudioMedia.src) return;
+  syncStudioMedia.currentTime = Math.max(0, Math.min(syncStudioMedia.duration || 0, (syncStudioMedia.currentTime || 0) + deltaSec));
+  refreshSyncStudioUI();
+}
+
+function syncStudioSetSpeed(sp) {
+  syncStudioMedia.playbackRate = sp;
+  showToast(`Sync Speed: ${sp}x`);
+}
+
+function startSyncLinesFromEditor() {
+  const raw = ($("syncLyricsTextarea")?.value || "").split("\n").map(l => l.trim()).filter(Boolean);
+  if (!raw.length) return showToast("Paste at least one lyrics line!");
+  syncStudioLines = raw.map(line => {
+    const m = line.match(/^\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)$/);
+    if (m) {
+      return { text: m[3] || "♪", time: parseInt(m[1], 10) * 60 + parseFloat(m[2]) };
+    }
+    return { text: line, time: null };
+  });
+  const firstEmpty = syncStudioLines.findIndex(l => l.time === null);
+  syncStudioActiveIdx = firstEmpty !== -1 ? firstEmpty : 0;
+  if ($("syncStudioEditBox")) $("syncStudioEditBox").style.display = "none";
+  if ($("syncStudioLinesBox")) $("syncStudioLinesBox").style.display = "block";
+  renderSyncStudioLines();
+}
+
+function backToSyncLyricsEditor() {
+  if (syncStudioLines.length && $("syncLyricsTextarea")) {
+    $("syncLyricsTextarea").value = syncStudioLines
+      .map(l => l.time !== null ? `${formatSyncStamp(l.time)} ${l.text}` : l.text)
+      .join("\n");
+  }
+  if ($("syncStudioLinesBox")) $("syncStudioLinesBox").style.display = "none";
+  if ($("syncStudioEditBox")) $("syncStudioEditBox").style.display = "block";
+}
+
+function stampSyncLineAt(idx) {
+  if (!syncStudioLines[idx]) return;
+  if (syncStudioMedia.paused) syncStudioMedia.play().catch(() => {});
+  syncStudioLines[idx].time = syncStudioMedia.currentTime || 0;
+  if (idx + 1 < syncStudioLines.length) {
+    syncStudioActiveIdx = idx + 1;
+  } else {
+    syncStudioActiveIdx = idx;
+    showToast("✅ All lines synced!");
+  }
+  renderSyncStudioLines();
+  const card = document.getElementById(`syncCard_${syncStudioActiveIdx}`);
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function stampNextSyncLine() {
+  if (!syncStudioLines.length) return;
+  stampSyncLineAt(syncStudioActiveIdx);
+}
+
+function adjustSyncLineTime(idx, delta) {
+  if (!syncStudioLines[idx] || syncStudioLines[idx].time === null) return;
+  syncStudioLines[idx].time = Math.max(0, Math.round((syncStudioLines[idx].time + delta) * 100) / 100);
+  renderSyncStudioLines();
+}
+
+function clearSyncLineTime(idx) {
+  if (!syncStudioLines[idx]) return;
+  syncStudioLines[idx].time = null;
+  syncStudioActiveIdx = idx;
+  renderSyncStudioLines();
+}
+
+function clearSyncTimestamps() {
+  syncStudioLines.forEach(l => { l.time = null; });
+  syncStudioActiveIdx = 0;
+  renderSyncStudioLines();
+  showToast("Cleared all timestamps");
+}
+
+async function uploadSyncedLyricsDirectToGitHub() {
+  if (!syncStudioSong) return;
+  const hasAny = syncStudioLines.some(l => l.time !== null);
+  if (!hasAny) return showToast("Stamp at least one line first!");
+  const lrcText = buildSyncLrcText();
+  const base = cleanSongDisplayName(syncStudioSong.fileName || syncStudioSong.name);
+  localStorage.setItem(`vibe_custom_lrc_${syncStudioSong.repo.toLowerCase()}_${base.toLowerCase()}`, lrcText);
+  renderSongList();
+
+  if (currentIndex >= 0 && allSongs[currentIndex].id === syncStudioSong.id) {
+    renderLyricsContent(lrcText, "Sync Studio (.lrc)");
+    if (!lyricsVisible) toggleLyricsView();
+  }
+
+  if (ghToken && syncStudioSong.repo !== "Local Phone") {
+    await saveLyricsStringToGitHubRepo(syncStudioSong.repo, base, lrcText);
+  } else {
+    showToast("✅ Saved locally! (Add GitHub Token for cloud sync)");
+  }
+}
+
+async function copyGeneratedSyncLrc() {
+  if (!syncStudioLines.some(l => l.time !== null)) return showToast("Stamp at least one line first!");
+  const txt = buildSyncLrcText();
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast("📋 Synced .LRC copied!");
+  } catch (e) {
+    showToast("Copy failed");
+  }
+}
+
+function downloadGeneratedSyncLrc() {
+  if (!syncStudioLines.some(l => l.time !== null) || !syncStudioSong) return showToast("Stamp at least one line first!");
+  const base = cleanSongDisplayName(syncStudioSong.fileName || syncStudioSong.name);
+  const blob = new Blob([buildSyncLrcText()], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${base}.lrc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`⬇️ Downloaded ${base}.lrc`);
 }
 
 async function savePastedLyricsToGitHub() {
