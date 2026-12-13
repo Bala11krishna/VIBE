@@ -87,6 +87,34 @@ function fileToBase64(file) {
   });
 }
 
+/* ================= NATIVE NOTIFICATION & LOCK SCREEN BRIDGE ================= */
+function notifyNativePlaybackState(forcePlaying) {
+  try {
+    const titleEl = $("songTitle");
+    const subEl = $("songSub");
+    const title = (titleEl && titleEl.textContent && titleEl.textContent !== "No Song Selected")
+      ? titleEl.textContent.trim()
+      : "VIBE";
+    const sub = (subEl && subEl.textContent) ? subEl.textContent.trim() : "VIBE Media Player";
+    const playing = typeof forcePlaying === "boolean"
+      ? forcePlaying
+      : (!!activeMedia && !activeMedia.paused && !!activeMedia.src);
+
+    if (window.AndroidVibe && typeof window.AndroidVibe.updatePlayback === "function") {
+      window.AndroidVibe.updatePlayback(title, sub, playing);
+    }
+    if ("mediaSession" in navigator && typeof MediaMetadata !== "undefined") {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title,
+        artist: sub,
+        album: "VIBE",
+        artwork: [{ src: "logo.png", sizes: "512x512", type: "image/png" }]
+      });
+      navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+    }
+  } catch (e) {}
+}
+
 /* ================= ANDROID EDGE-SWIPE BACK NAVIGATION ================= */
 window.handleNativeBack = function() {
   if (document.body.classList.contains("in-system-pip")) return true;
@@ -777,6 +805,7 @@ async function saveSongDetails() {
     const title = det.songName || cleanSongDisplayName(s.fileName || s.name);
     $("songTitle").textContent = title;
     $("songSub").textContent = [det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.repo}`;
+    notifyNativePlaybackState();
     fetchAutoLyrics(title, activeMedia.duration || 0, s);
   }
 
@@ -1144,6 +1173,7 @@ async function playAtIndex(idx, startSec = 0) {
   applyDynamicSongColor(title + s.id);
   $("songTitle").textContent = title; $("songSub").textContent = sub;
   $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = sub;
+  notifyNativePlaybackState(true);
 
   let url = s.url;
   try { const hit = await (await caches.open("vibe-offline-v1")).match(s.url); if (hit) url = URL.createObjectURL(await hit.blob()); } catch (e) {}
@@ -1235,6 +1265,7 @@ window.playExternalStream = function(url, name, mime) {
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   $("miniPlayerTitle").textContent = title;
   $("miniPlayerSub").textContent = "File Manager";
+  notifyNativePlaybackState(true);
   setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false, false);
   if (isVid) {
     videoEl.muted = false;
@@ -1262,6 +1293,7 @@ function setPlayIcons(p) {
   $("discSpinner").classList.toggle("playing", p);
   $("discVisual").classList.toggle("active-beat", p && !isVideoMode);
   $("miniPlayerThumb").classList.toggle("playing", p);
+  notifyNativePlaybackState(!!p);
 }
 
 function nextSong() {
@@ -1561,6 +1593,7 @@ async function autoRenameMessySongs() {
           applyDynamicSongColor(title + s.id);
           $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
           $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
+          notifyNativePlaybackState(false);
           activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
           activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
           renderSongList(); updateBottomMiniPlayer();
