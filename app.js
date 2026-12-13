@@ -51,6 +51,22 @@ function getSongDetails(songObj) {
   return songDetailsMap[key] || songDetailsMap[songObj.id.toLowerCase()] || null;
 }
 
+function isUploadedFromSyncStudio(repoName, cleanTitle) {
+  if (!repoName || !cleanTitle) return false;
+  return localStorage.getItem(`vibe_studio_lrc_${repoName.toLowerCase()}_${cleanTitle.toLowerCase()}`) === "1";
+}
+
+function updatePlayingSongLycBadge(songObj) {
+  const badge = $("playingSongLycBadge");
+  if (!badge) return;
+  if (!songObj) {
+    badge.style.display = "none";
+    return;
+  }
+  const base = cleanSongDisplayName(songObj.fileName || songObj.name);
+  badge.style.display = isUploadedFromSyncStudio(songObj.repo, base) ? "inline-block" : "none";
+}
+
 function songHasLyricsFile(repoName, cleanTitle) {
   if (!repoName || !cleanTitle) return false;
   const key = `${repoName.toLowerCase()}/${cleanTitle.toLowerCase()}`;
@@ -598,6 +614,7 @@ async function syncAllRepositories() {
   }
   localStorage.setItem("vibe_repo_stats", JSON.stringify(repoStats));
   renderRepoChips(); renderSongList(); refreshRepoStats(false);
+  if (currentIndex >= 0 && allSongs[currentIndex]) updatePlayingSongLycBadge(allSongs[currentIndex]);
 }
 
 async function handleManualRefresh() {
@@ -806,6 +823,7 @@ async function saveSongDetails() {
     const title = det.songName || cleanSongDisplayName(s.fileName || s.name);
     $("songTitle").textContent = title;
     $("songSub").textContent = [det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.repo}`;
+    updatePlayingSongLycBadge(s);
     notifyNativePlaybackState();
     fetchAutoLyrics(title, activeMedia.duration || 0, s);
   }
@@ -929,7 +947,7 @@ async function handleSongLyricsGitHubUpload(e) {
   r.readAsText(file);
 }
 
-async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText) {
+async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText, fromSyncStudio = false) {
   const fileName = `${baseName}.lrc`, api = `https://api.github.com/repos/${ghUser}/${repo}/contents/${encodeURIComponent(fileName)}`;
   showToast(`Saving ${fileName} to GitHub...`);
   try {
@@ -943,6 +961,12 @@ async function saveLyricsStringToGitHubRepo(repo, baseName, lrcText) {
       const d = await put.json();
       repoLyricsMap[`${repo.toLowerCase()}/${baseName.toLowerCase()}`] = { fileName, repo, rawUrl: d.content?.download_url, sha: d.content?.sha || "" };
       localStorage.setItem("vibe_repo_lyrics_map", JSON.stringify(repoLyricsMap));
+      if (fromSyncStudio) {
+        localStorage.setItem(`vibe_studio_lrc_${repo.toLowerCase()}_${baseName.toLowerCase()}`, "1");
+        if (currentIndex >= 0 && allSongs[currentIndex] && sameRepo(allSongs[currentIndex].repo, repo) && cleanSongDisplayName(allSongs[currentIndex].fileName || allSongs[currentIndex].name).toLowerCase() === baseName.toLowerCase()) {
+          updatePlayingSongLycBadge(allSongs[currentIndex]);
+        }
+      }
       renderSongList(); showToast(`✅ Lyrics saved to ${repo}!`);
     } else showToast(`❌ GitHub save failed (${put.status})`);
   } catch (e) { showToast("❌ Network error"); }
@@ -988,7 +1012,9 @@ function refreshSyncStudioUI() {
     $("syncStudioPlayBtn").textContent = syncStudioMedia.paused ? "▶ Play" : "⏸ Pause";
   }
   const doneCnt = syncStudioLines.filter(l => l.time !== null).length;
-  if ($("syncProgressText")) $("syncProgressText").textContent = `${doneCnt}/${syncStudioLines.length}`;
+  const countStr = `${doneCnt}/${syncStudioLines.length}`;
+  if ($("syncProgressText")) $("syncProgressText").textContent = countStr;
+  if ($("syncStudioLiveCount")) $("syncStudioLiveCount").textContent = countStr;
   if ($("syncLrcPreview")) $("syncLrcPreview").textContent = buildSyncLrcText();
 }
 
@@ -1136,15 +1162,17 @@ async function uploadSyncedLyricsDirectToGitHub() {
   const lrcText = buildSyncLrcText();
   const base = cleanSongDisplayName(syncStudioSong.fileName || syncStudioSong.name);
   localStorage.setItem(`vibe_custom_lrc_${syncStudioSong.repo.toLowerCase()}_${base.toLowerCase()}`, lrcText);
+  localStorage.setItem(`vibe_studio_lrc_${syncStudioSong.repo.toLowerCase()}_${base.toLowerCase()}`, "1");
   renderSongList();
 
   if (currentIndex >= 0 && allSongs[currentIndex].id === syncStudioSong.id) {
+    updatePlayingSongLycBadge(syncStudioSong);
     renderLyricsContent(lrcText, "Sync Studio (.lrc)");
     if (!lyricsVisible) toggleLyricsView();
   }
 
   if (ghToken && syncStudioSong.repo !== "Local Phone") {
-    await saveLyricsStringToGitHubRepo(syncStudioSong.repo, base, lrcText);
+    await saveLyricsStringToGitHubRepo(syncStudioSong.repo, base, lrcText, true);
   } else {
     showToast("✅ Saved locally! (Add GitHub Token for cloud sync)");
   }
@@ -1186,7 +1214,7 @@ async function savePastedLyricsToGitHub() {
   renderLyricsContent(txt, "Custom Pasted Lyrics");
   closeAllModals();
   if (!lyricsVisible) toggleLyricsView();
-  if (ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, base, txt);
+  if (ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, base, txt, false);
   else showToast("✅ Lyrics saved locally!");
 }
 
@@ -1387,7 +1415,7 @@ async function selectLyricCandidate(i) {
   closeAllModals();
   if (!lyricsVisible) toggleLyricsView();
   const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
-  if (s && ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, cleanSongDisplayName(s.fileName || s.name), txt);
+  if (s && ghToken && s.repo !== "Local Phone") await saveLyricsStringToGitHubRepo(s.repo, cleanSongDisplayName(s.fileName || s.name), txt, false);
   else showToast("Lyrics applied!");
 }
 
@@ -1404,6 +1432,7 @@ async function playAtIndex(idx, startSec = 0) {
   currentRawFallbackUrl = s.rawUrl || "";
   applyDynamicSongColor(title + s.id);
   $("songTitle").textContent = title; $("songSub").textContent = sub;
+  updatePlayingSongLycBadge(s);
   $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = sub;
   notifyNativePlaybackState(true);
 
@@ -1495,6 +1524,7 @@ window.playExternalStream = function(url, name, mime) {
   }
   $("songTitle").textContent = title;
   $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
+  updatePlayingSongLycBadge(null);
   $("miniPlayerTitle").textContent = title;
   $("miniPlayerSub").textContent = "File Manager";
   notifyNativePlaybackState(true);
@@ -1824,6 +1854,7 @@ async function autoRenameMessySongs() {
           const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
           applyDynamicSongColor(title + s.id);
           $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
+          updatePlayingSongLycBadge(s);
           $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
           notifyNativePlaybackState(false);
           activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
