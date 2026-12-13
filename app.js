@@ -828,7 +828,9 @@ async function saveSongDetails() {
 function triggerUploadLyricsForCurrentSong() {
   if (currentIndex < 0 || !allSongs[currentIndex]) return showToast("Play a song first!");
   targetLyricsUploadSong = allSongs[currentIndex];
-  $("songLyricsUploadInput").click();
+  const inp = $("songLyricsUploadInput");
+  if (inp) inp.accept = "*/*";
+  inp?.click();
 }
 
 async function songMenuAction(act) {
