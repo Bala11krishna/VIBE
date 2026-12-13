@@ -198,57 +198,16 @@ async function saveSelectedReposAndSync() {
   showToast(`✅ Synced ${allSongs.length} songs!`);
 }
 
-
-function buildDynamicDiscSvg(accentCol = "#00e676") {
-  let dots = "";
-  const rings = [
-    { r: 58, count: 36, size: 1.6, op: 0.45 },
-    { r: 67, count: 40, size: 2.3, op: 0.65 },
-    { r: 77, count: 44, size: 3.1, op: 0.85 },
-    { r: 88, count: 48, size: 3.8, op: 0.95 },
-    { r: 99, count: 52, size: 2.5, op: 0.60 },
-    { r: 109, count: 56, size: 1.5, op: 0.35 }
-  ];
-  rings.forEach((ring, ri) => {
-    for (let i = 0; i < ring.count; i++) {
-      const ang = ((i * 360) / ring.count + ri * 4) * (Math.PI / 180);
-      const cx = (130 + ring.r * Math.cos(ang)).toFixed(1);
-      const cy = (130 + ring.r * Math.sin(ang)).toFixed(1);
-      dots += `<circle cx="${cx}" cy="${cy}" r="${ring.size}" fill="${accentCol}" opacity="${ring.op}"/>`;
-    }
-  });
-
-  return "data:image/svg+xml;utf8," + encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
-  ${dots}
-  <text x="122" y="20" fill="#f5d0fe" font-size="16" font-weight="bold">♪</text>
-  <text x="184" y="34" fill="#fbcfe8" font-size="18" font-weight="bold">♫</text>
-  <text x="224" y="84" fill="#e9d5ff" font-size="16" font-weight="bold">♪</text>
-  <text x="230" y="146" fill="#fbcfe8" font-size="17" font-weight="bold">♫</text>
-  <text x="206" y="204" fill="#fde68a" font-size="18" font-weight="bold">♪</text>
-  <text x="156" y="242" fill="#fbcfe8" font-size="19" font-weight="bold">♫</text>
-  <text x="90" y="246" fill="#e9d5ff" font-size="16" font-weight="bold">♪</text>
-  <text x="38" y="218" fill="#fde68a" font-size="18" font-weight="bold">♫</text>
-  <text x="10" y="164" fill="#fbcfe8" font-size="17" font-weight="bold">♪</text>
-  <text x="10" y="98" fill="#e9d5ff" font-size="20" font-weight="bold">𝄞</text>
-  <text x="46" y="42" fill="#fbcfe8" font-size="16" font-weight="bold">♫</text>
-</svg>
-`);
-}
-
+/* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function getCurrentAccentColor() {
   const val = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   return val || "#00e676";
 }
 
-
-
-/* ================= LOGO, COUPLED 8D & DOTTED RING + FLOATING NOTES ================= */
 function applySavedLogo() {
   const customSrc = localStorage.getItem("vibe_custom_logo");
   const fixedLogoSrc = customSrc || "logo.png";
   const accentCol = getCurrentAccentColor();
-  const safeColor = encodeURIComponent(accentCol);
 
   ["headerLogoImg", "miniPlayerThumb", "discLogoImg"].forEach(id => {
     const el = $(id);
@@ -258,55 +217,76 @@ function applySavedLogo() {
     }
   });
 
-  if ($("discLogoImg")) {
-    $("discLogoImg").style.width = "84px";
-    $("discLogoImg").style.height = "84px";
-    $("discLogoImg").style.borderRadius = "50%";
-    $("discLogoImg").style.border = "2.5px solid #00E676";
-    $("discLogoImg").style.boxShadow = "0 0 14px rgba(0, 230, 118, 0.45)";
-    $("discLogoImg").style.position = "relative";
-    $("discLogoImg").style.zIndex = "3";
-  }
-
   const spikes = document.querySelector(".disc-spikes");
   if (spikes) spikes.style.display = "none";
 
-  const svgStr =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">` +
-    `<circle cx="120" cy="120" r="62" fill="none" stroke="${safeColor}" stroke-width="2.5" stroke-dasharray="2,7" opacity="0.65"/>` +
-    `<circle cx="120" cy="120" r="74" fill="none" stroke="${safeColor}" stroke-width="4.5" stroke-dasharray="3,7" opacity="0.85"/>` +
-    `<circle cx="120" cy="120" r="87" fill="none" stroke="${safeColor}" stroke-width="6" stroke-dasharray="4,8" opacity="0.95"/>` +
-    `<circle cx="120" cy="120" r="99" fill="none" stroke="${safeColor}" stroke-width="2.5" stroke-dasharray="2,8" opacity="0.55"/>` +
-    `<text x="114" y="20" fill="${safeColor}" font-size="14">♪</text>` +
-    `<text x="172" y="34" fill="${safeColor}" font-size="16">♫</text>` +
-    `<text x="208" y="80" fill="${safeColor}" font-size="14">♪</text>` +
-    `<text x="214" y="134" fill="${safeColor}" font-size="15">♫</text>` +
-    `<text x="190" y="188" fill="${safeColor}" font-size="16">♪</text>` +
-    `<text x="144" y="222" fill="${safeColor}" font-size="17">♫</text>` +
-    `<text x="84" y="224" fill="${safeColor}" font-size="14">♪</text>` +
-    `<text x="36" y="196" fill="${safeColor}" font-size="16">♫</text>` +
-    `<text x="12" y="148" fill="${safeColor}" font-size="15">♪</text>` +
-    `<text x="12" y="90" fill="${safeColor}" font-size="18">𝄞</text>` +
-    `<text x="44" y="40" fill="${safeColor}" font-size="14">♫</text>` +
-    `</svg>`;
+  const spinner = $("discSpinner");
+  const logoImg = $("discLogoImg");
+  if (!spinner) return;
 
-  if ($("discSpinner")) {
-    $("discSpinner").style.width = "224px";
-    $("discSpinner").style.height = "224px";
-    $("discSpinner").style.border = "none";
-    $("discSpinner").style.boxShadow = "none";
-    $("discSpinner").style.backgroundColor = "transparent";
-    $("discSpinner").style.backgroundImage = `url("data:image/svg+xml;utf8,${svgStr}")`;
-    $("discSpinner").style.backgroundSize = "cover";
-    $("discSpinner").style.backgroundPosition = "center";
+  spinner.style.width = "224px";
+  spinner.style.height = "224px";
+  spinner.style.border = "none";
+  spinner.style.boxShadow = "none";
+  spinner.style.background = "transparent";
+  spinner.style.backgroundImage = "none";
+  spinner.style.position = "relative";
+
+  if (logoImg) {
+    logoImg.style.width = "84px";
+    logoImg.style.height = "84px";
+    logoImg.style.borderRadius = "50%";
+    logoImg.style.border = "2.5px solid #00E676";
+    logoImg.style.boxShadow = "0 0 14px rgba(0, 230, 118, 0.45)";
+    logoImg.style.position = "relative";
+    logoImg.style.zIndex = "3";
   }
+
+  let ringSvg = spinner.querySelector(".vibe-dynamic-ring-svg");
+  if (!ringSvg) {
+    ringSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ringSvg.setAttribute("class", "vibe-dynamic-ring-svg");
+    ringSvg.setAttribute("viewBox", "0 0 240 240");
+    ringSvg.style.position = "absolute";
+    ringSvg.style.inset = "0";
+    ringSvg.style.width = "100%";
+    ringSvg.style.height = "100%";
+    ringSvg.style.pointerEvents = "none";
+    ringSvg.style.zIndex = "1";
+    spinner.insertBefore(ringSvg, logoImg || null);
+  }
+
+  let dotsMarkup = "";
+  const rings = [
+    { r: 62, count: 36, size: 1.7, op: 0.5 },
+    { r: 73, count: 42, size: 2.4, op: 0.7 },
+    { r: 85, count: 48, size: 3.2, op: 0.88 },
+    { r: 97, count: 54, size: 3.8, op: 0.96 },
+    { r: 108, count: 58, size: 2.4, op: 0.6 }
+  ];
+  rings.forEach((ring, ri) => {
+    for (let i = 0; i < ring.count; i++) {
+      const ang = ((i * 360) / ring.count + ri * 4) * (Math.PI / 180);
+      const cx = (120 + ring.r * Math.cos(ang)).toFixed(1);
+      const cy = (120 + ring.r * Math.sin(ang)).toFixed(1);
+      dotsMarkup += `<circle cx="${cx}" cy="${cy}" r="${ring.size}" fill="${accentCol}" opacity="${ring.op}"/>`;
+    }
+  });
+
+  ringSvg.innerHTML =
+    dotsMarkup +
+    `<text x="114" y="18" fill="${accentCol}" font-size="14" font-weight="bold">♪</text>` +
+    `<text x="174" y="34" fill="${accentCol}" font-size="16" font-weight="bold">♫</text>` +
+    `<text x="210" y="82" fill="${accentCol}" font-size="14" font-weight="bold">♪</text>` +
+    `<text x="214" y="138" fill="${accentCol}" font-size="15" font-weight="bold">♫</text>` +
+    `<text x="188" y="190" fill="${accentCol}" font-size="16" font-weight="bold">♪</text>` +
+    `<text x="142" y="224" fill="${accentCol}" font-size="17" font-weight="bold">♫</text>` +
+    `<text x="82" y="224" fill="${accentCol}" font-size="14" font-weight="bold">♪</text>` +
+    `<text x="34" y="194" fill="${accentCol}" font-size="16" font-weight="bold">♫</text>` +
+    `<text x="10" y="144" fill="${accentCol}" font-size="15" font-weight="bold">♪</text>` +
+    `<text x="10" y="86" fill="${accentCol}" font-size="18" font-weight="bold">𝄞</text>` +
+    `<text x="44" y="38" fill="${accentCol}" font-size="14" font-weight="bold">♫</text>`;
 }
-
-
-
-
- 
-
 
 function changeCustomLogo(e) {
   const file = e.target.files[0];
@@ -838,7 +818,7 @@ async function songMenuAction(act) {
     });
     if (res.ok) {
       allSongs = allSongs.filter(x => x.id !== s.id);
-      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => s.repo !== "Local Phone")));
+      localStorage.setItem("vibe_songs_cache", JSON.stringify(allSongs.filter(x => x.repo !== "Local Phone")));
       renderRepoChips(); renderSongList(); refreshRepoStats(false); showToast("🗑️ Deleted!");
     } else showToast("❌ Delete failed");
   }
