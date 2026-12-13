@@ -253,6 +253,8 @@ function applySavedLogo() {
     ringSvg.style.height = "100%";
     ringSvg.style.pointerEvents = "none";
     ringSvg.style.zIndex = "1";
+    ringSvg.style.transformOrigin = "50% 50%";
+    ringSvg.style.transition = "transform 0.06s linear";
     spinner.insertBefore(ringSvg, logoImg || null);
   }
 
@@ -269,7 +271,7 @@ function applySavedLogo() {
       const ang = ((i * 360) / ring.count + ri * 4) * (Math.PI / 180);
       const cx = (120 + ring.r * Math.cos(ang)).toFixed(1);
       const cy = (120 + ring.r * Math.sin(ang)).toFixed(1);
-      dotsMarkup += `<circle cx="${cx}" cy="${cy}" r="${ring.size}" fill="${accentCol}" opacity="${ring.op}"/>`;
+      dotsMarkup += `<circle class="vibe-dot-wave" cx="${cx}" cy="${cy}" r="${ring.size}" fill="${accentCol}" opacity="${ring.op}" style="transform-box: fill-box; transform-origin: center; transition: transform 0.06s linear;"/>`;
     }
   });
 
@@ -396,12 +398,18 @@ function startDiscPulseLoop() {
   pulseTimer = setInterval(() => {
     const playing = !activeMedia.paused && !isVideoMode;
     wrap.classList.toggle("active-beat", playing);
+    const ringSvg = $("discSpinner") ? $("discSpinner").querySelector(".vibe-dynamic-ring-svg") : null;
+    const dotNodes = ringSvg ? ringSvg.querySelectorAll(".vibe-dot-wave") : null;
+
     if (!playing) {
       root.style.setProperty("--pulse-scale", "1");
       root.style.setProperty("--pulse-spread", "24px");
       root.style.setProperty("--ring-scale", "1");
+      if (ringSvg) ringSvg.style.transform = "scale(1)";
+      if (dotNodes) dotNodes.forEach(d => { d.style.transform = "scale(1)"; });
       return;
     }
+
     let energy = 0;
     if (analyserNode && freqData) {
       try {
@@ -411,13 +419,28 @@ function startDiscPulseLoop() {
         energy = sum / (16 * 255);
       } catch (e) {}
     }
-    pulsePhase = (pulsePhase + 0.14) % (Math.PI * 2);
-    const wave = energy > 0.03 ? energy : (0.35 + 0.35 * Math.abs(Math.sin(pulsePhase)));
-    root.style.setProperty("--pulse-scale", (1 + wave * 0.14).toFixed(3));
+
+    pulsePhase = (pulsePhase + 0.16) % (Math.PI * 2);
+    const wave = energy > 0.03 ? energy : (0.35 + 0.45 * Math.abs(Math.sin(pulsePhase)));
+    const ringScale = (0.95 + wave * 0.14).toFixed(3);
+
+    root.style.setProperty("--pulse-scale", (1 + wave * 0.12).toFixed(3));
     root.style.setProperty("--pulse-spread", Math.round(20 + wave * 26) + "px");
-    root.style.setProperty("--ring-scale", (0.96 + wave * 0.18).toFixed(3));
+    root.style.setProperty("--ring-scale", ringScale);
     root.style.setProperty("--ring-spin", Math.round((pulsePhase * 120) / Math.PI) + "deg");
-  }, 55);
+
+    if (ringSvg) {
+      ringSvg.style.transform = `scale(${ringScale})`;
+    }
+    if (dotNodes && dotNodes.length) {
+      const total = dotNodes.length;
+      for (let i = 0; i < total; i++) {
+        const ripple = Math.sin(pulsePhase * 2.2 - (i / total) * Math.PI * 6);
+        const dotScale = (0.85 + Math.max(0, ripple) * wave * 0.65).toFixed(2);
+        dotNodes[i].style.transform = `scale(${dotScale})`;
+      }
+    }
+  }, 50);
 }
 startDiscPulseLoop();
 
