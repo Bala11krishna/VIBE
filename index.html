@@ -85,14 +85,13 @@
         <div class="sub-overlay" id="audioSubWrap"><span class="sub-text" id="audioSubText"></span></div>
       </div>
 
-            <div class="track-meta">
+      <div class="track-meta">
         <div class="track-title-wrap">
           <div class="track-title" id="songTitle">No Song Selected</div>
           <span class="lyc-tag" id="playingSongLycBadge" style="display:none;">lyc</span>
         </div>
         <div class="track-sub" id="songSub">VIBE Cloud & Local Player</div>
       </div>
-
 
       <div class="quick-tools">
         <button class="tool-chip" id="audio8dBtn" onclick="toggle8DAudio()">🎧 8D</button>
@@ -307,62 +306,146 @@
     </div>
   </div>
 
-<!-- Lyrics Sync Studio Modal -->
-<div class="modal-backdrop" id="lyricsSyncModal" onclick="if(event.target===this)closeAllModals()">
-  <div class="modal-sheet">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <div>
-        <h3 style="color:var(--accent);">🎵 Lyrics Sync Studio</h3>
-        <div id="syncStudioSongLabel" style="font-size:11px;color:var(--muted);">No song selected</div>
-      </div>
-      <button class="v-pill" onclick="closeAllModals()">✕</button>
-    </div>
-
-    <div class="sync-player-bar">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="tool-chip" onclick="syncStudioSeek(-2)">-2s</button>
-          <button type="button" class="tool-chip on" id="syncStudioPlayBtn" onclick="syncStudioTogglePlay()">▶ Play</button>
-          <button type="button" class="tool-chip" onclick="syncStudioSeek(2)">+2s</button>
+  <!-- Lyrics Sync Studio Modal -->
+  <div class="modal-backdrop" id="lyricsSyncModal" onclick="if(event.target===this)closeAllModals()">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h3 style="color:var(--accent);">🎵 Lyrics Sync Studio</h3>
+          <div id="syncStudioSongLabel" style="font-size:11px;color:var(--muted);">No song selected</div>
         </div>
-        <div id="syncStudioTimeLabel" style="font-family:monospace;font-size:12px;color:var(--accent);font-weight:700;">00:00.00</div>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
       </div>
-      <div style="display:flex;gap:6px;margin-top:8px;">
-        <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(0.75)">0.75x</button>
-        <button type="button" class="tool-chip on" id="syncSpeed1Btn" onclick="syncStudioSetSpeed(1)">1x</button>
-        <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(1.25)">1.25x</button>
-      </div>
-    </div>
 
-    <div id="syncStudioEditBox" style="margin-top:10px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
-        <span>Paste lyrics (one line per sentence):</span>
-        <span id="syncProgressText" style="color:var(--accent);font-weight:700;">0/0</span>
+      <div class="sync-player-bar">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="tool-chip" onclick="syncStudioSeek(-2)">-2s</button>
+            <button type="button" class="tool-chip on" id="syncStudioPlayBtn" onclick="syncStudioTogglePlay()">▶ Play</button>
+            <button type="button" class="tool-chip" onclick="syncStudioSeek(2)">+2s</button>
+          </div>
+          <div id="syncStudioTimeLabel" style="font-family:monospace;font-size:12px;color:var(--accent);font-weight:700;">00:00.00</div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(0.75)">0.75x</button>
+          <button type="button" class="tool-chip on" id="syncSpeed1Btn" onclick="syncStudioSetSpeed(1)">1x</button>
+          <button type="button" class="tool-chip" onclick="syncStudioSetSpeed(1.25)">1.25x</button>
+        </div>
       </div>
-      <textarea id="syncLyricsTextarea" class="input-field" rows="5" placeholder="Paste song lyrics line by line..."></textarea>
-      <button type="button" class="btn-primary" onclick="startSyncLinesFromEditor()">⚡ Start Tap-to-Sync</button>
-    </div>
 
-    <div id="syncStudioLinesBox" style="display:none;margin-top:10px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <button type="button" class="tool-chip" onclick="backToSyncLyricsEditor()">✏️ Edit Lines</button>
-         <span id="syncStudioLiveCount" style="font-size:12px;font-weight:800;color:var(--accent);">0/0</span>
-        <button type="button" class="tool-chip" style="color:var(--danger);" onclick="clearSyncTimestamps()">Clear Times</button>
+      <div id="syncStudioEditBox" style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+          <span>Paste lyrics (one line per sentence):</span>
+          <span id="syncProgressText" style="color:var(--accent);font-weight:700;">0/0</span>
+        </div>
+        <textarea id="syncLyricsTextarea" class="input-field" rows="5" placeholder="Paste song lyrics line by line..."></textarea>
+        <button type="button" class="btn-primary" onclick="startSyncLinesFromEditor()">⚡ Start Tap-to-Sync</button>
       </div>
-      <div id="syncLinesList" class="sync-lines-list"></div>
-      <button type="button" class="btn-primary" style="margin-top:8px;" onclick="stampNextSyncLine()">👇 TAP TO SYNC NEXT LINE</button>
-    </div>
 
-    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
-      <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;">.LRC Preview:</div>
-      <pre id="syncLrcPreview" class="sync-lrc-preview">[00:00.00] Synced lyrics preview...</pre>
-      <button type="button" class="btn-primary" style="margin-top:8px;" onclick="uploadSyncedLyricsDirectToGitHub()">☁️ Upload .LRC to GitHub</button>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="copyGeneratedSyncLrc()">📋 Copy LRC</button>
-        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="downloadGeneratedSyncLrc()">⬇️ Download .lrc</button>
+      <div id="syncStudioLinesBox" style="display:none;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <button type="button" class="tool-chip" onclick="backToSyncLyricsEditor()">✏️ Edit Lines</button>
+          <span id="syncStudioLiveCount" style="font-size:12px;font-weight:800;color:var(--accent);">0/0</span>
+          <button type="button" class="tool-chip" style="color:var(--danger);" onclick="clearSyncTimestamps()">Clear Times</button>
+        </div>
+        <div id="syncLinesList" class="sync-lines-list"></div>
+        <button type="button" class="btn-primary" style="margin-top:8px;" onclick="stampNextSyncLine()">👇 TAP TO SYNC NEXT LINE</button>
+      </div>
+
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;">.LRC Preview:</div>
+        <pre id="syncLrcPreview" class="sync-lrc-preview">[00:00.00] Synced lyrics preview...</pre>
+        <button type="button" class="btn-primary" style="margin-top:8px;" onclick="uploadSyncedLyricsDirectToGitHub()">☁️ Upload .LRC to GitHub</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+          <button type="button" class="btn-secondary" style="margin-top:0;" onclick="copyGeneratedSyncLrc()">📋 Copy LRC</button>
+          <button type="button" class="btn-secondary" style="margin-top:0;" onclick="downloadGeneratedSyncLrc()">⬇️ Download .lrc</button>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-  <!-- Settings, Coupled 
+  <!-- Settings, Coupled 8D & Auto Songs-Repo Selector Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this)closeAllModals()">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:var(--accent);">⚙️ GitHub Cloud, 8D & Token</h3>
+        <button class="v-pill" onclick="closeAllModals()">✕</button>
+      </div>
+
+      <!-- Auto-Coupled 8D Speed & Depth Boxes -->
+      <div class="token-lock-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:var(--accent);font-weight:800;">🎧 8D Auto-Coupled Control</span>
+          <span style="font-size:10px;color:var(--muted);">Changing one auto-adjusts the other</span>
+        </div>
+        <div class="coupled-8d-grid">
+          <div class="coupled-box">
+            <label for="d8SpeedBox">⚡ Speed (0.2 – 10.0)</label>
+            <input type="number" id="d8SpeedBox" step="0.2" min="0.2" max="10" oninput="on8DSpeedInput(this.value)" />
+          </div>
+          <div class="coupled-box">
+            <label for="d8DepthBox">🌊 Depth % (10 – 100)</label>
+            <input type="number" id="d8DepthBox" step="5" min="10" max="100" oninput="on8DDepthInput(this.value)" />
+          </div>
+        </div>
+      </div>
+
+      <div id="tokenUnlockedSection" class="token-lock-box">
+        <div style="font-size:12px;color:var(--accent);font-weight:700;">🔓 GitHub Token (Unlocked)</div>
+        <input type="text" id="ghTokenInput" class="input-field" placeholder="Paste GitHub Token (ghp_...)" />
+        <input type="password" id="tokenPinSetInput" inputmode="numeric" class="input-field" placeholder="Enter PIN to lock & hide token" />
+        <button class="btn-secondary" style="border-color:var(--accent);color:var(--accent);" onclick="lockAndHideToken()">🔒 Lock & Hide Token</button>
+      </div>
+
+      <div id="tokenLockedSection" class="token-lock-box" style="display:none;">
+        <div style="font-size:13px;color:var(--accent);font-weight:800;">🔒 GitHub Token is Locked & Hidden</div>
+        <p style="font-size:11px;color:var(--muted);margin-top:3px;">Token is saved & working in background. Enter PIN below to view or edit it.</p>
+        <input type="password" id="tokenPinUnlockInput" inputmode="numeric" class="input-field" placeholder="Enter PIN to reveal token" />
+        <button class="btn-primary" onclick="unlockAndRevealToken()">🔓 Unlock & Show Token</button>
+      </div>
+
+      <input type="text" id="ghUserInput" class="input-field" placeholder="GitHub Username (e.g. Bala11krishna)" />
+
+      <div style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;font-weight:800;color:var(--accent);">🎵 Songs Repositories (Auto-Detected)</span>
+          <div style="display:flex;gap:6px;">
+            <button class="tool-chip" onclick="discoverSongRepos(true)">🔄 Scan</button>
+            <button class="tool-chip on" onclick="toggleSelectAllRepos()">☑️ Select All</button>
+          </div>
+        </div>
+        <div class="repo-checklist-box" id="repoChecklistBox">
+          <div style="color:var(--muted);font-size:12px;text-align:center;padding:10px;">Loading song repositories...</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="saveSelectedReposAndSync()">💾 Sync Selected Repositories</button>
+
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--muted);">Create New Music Repository</h4>
+        <input type="text" id="newRepoNameInput" class="input-field" placeholder="New repo name (e.g. My-Songs-3)" />
+        <button class="btn-secondary" onclick="createGitHubRepo()">➕ Create Repository on GitHub</button>
+      </div>
+
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+        <h4 style="font-size:13px;color:var(--muted);">Custom App Logo (Gallery Override)</h4>
+        <button class="btn-secondary" onclick="document.getElementById('logoPickerInput').click()">🖼️ Pick Logo from Gallery</button>
+        <button class="btn-secondary" onclick="resetCustomLogo()">↺ Reset to Default logo.png</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>Home</span></div>
+    <div class="nav-item" id="nav-add" onclick="switchTab('add')"><span>➕</span><span>Add / Upload</span></div>
+    <div class="nav-item" id="nav-library" onclick="switchTab('library')"><span>📚</span><span>Library & Storage</span></div>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <audio id="audioPlayer" crossorigin="anonymous" preload="metadata"></audio>
+  <audio id="nextPreloader" preload="auto" style="display:none;"></audio>
+
+  <script src="app.js?v=5"></script>
+</body>
+</html>
