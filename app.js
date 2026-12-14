@@ -1420,6 +1420,65 @@ async function selectLyricCandidate(i) {
 }
 
 /* ================= PLAYBACK, VIDEO, PIP & EXTERNAL STREAM ================= */
+let videoHudAutoHideTimer = null;
+
+function setNativeStatusBarForVideo(hideBar) {
+  try {
+    if (window.AndroidVibe && typeof window.AndroidVibe.setVideoHudVisible === "function") {
+      window.AndroidVibe.setVideoHudVisible(!!hideBar);
+    }
+  } catch (e) {}
+}
+
+function showVideoHudTemporarily(autoHideMs = 5000) {
+  const vb = $("videoBox");
+  if (!vb) return;
+  clearTimeout(videoHudAutoHideTimer);
+  vb.classList.remove("hud-hidden");
+  setNativeStatusBarForVideo(true);
+
+  if (videoLocked) return;
+
+  const isFs = vb.classList.contains("fullscreen-mode");
+  if (isFs || (!videoEl.paused && isVideoMode)) {
+    videoHudAutoHideTimer = setTimeout(() => {
+      if (videoLocked) return;
+      vb.classList.add("hud-hidden");
+      if (!vb.classList.contains("fullscreen-mode")) {
+        setNativeStatusBarForVideo(false);
+      }
+    }, autoHideMs);
+  }
+}
+
+function hideVideoHudNow() {
+  const vb = $("videoBox");
+  if (!vb || videoLocked) return;
+  clearTimeout(videoHudAutoHideTimer);
+  vb.classList.add("hud-hidden");
+  if (!vb.classList.contains("fullscreen-mode")) {
+    setNativeStatusBarForVideo(false);
+  }
+}
+
+function applyVideoLockVisualState() {
+  const vb = $("videoBox");
+  if (!vb) return;
+  vb.classList.toggle("video-locked", !!videoLocked);
+  if ($("vLockBtn")) {
+    $("vLockBtn").textContent = videoLocked ? "🔒 Unlock" : "🔓 Lock";
+  }
+  if (videoLocked) {
+    clearTimeout(videoHudAutoHideTimer);
+    vb.classList.remove("hud-hidden");
+    videoEl.controls = false;
+    setNativeStatusBarForVideo(true);
+  } else {
+    videoEl.controls = false;
+    showVideoHudTemporarily(5000);
+  }
+}
+
 function playSongById(id) { const i = allSongs.findIndex(s => s.id === id); if (i !== -1) playAtIndex(i); }
 
 async function playAtIndex(idx, startSec = 0) {
@@ -1453,6 +1512,7 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
   $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
 
   if (isVid) {
+    videoLocked = false;
     if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
     $("discVisual").style.display = "none";
     $("lyricsWrapper").style.display = "none";
@@ -1462,8 +1522,14 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
     activeMedia = videoEl;
     videoEl.muted = false;
     videoEl.volume = 1.0;
-    videoEl.controls = !videoLocked;
+    videoEl.controls = false;
+    applyVideoLockVisualState();
+    showVideoHudTemporarily(5000);
   } else {
+    videoLocked = false;
+    clearTimeout(videoHudAutoHideTimer);
+    if ($("videoBox")) $("videoBox").classList.remove("video-locked", "hud-hidden");
+    setNativeStatusBarForVideo(false);
     $("videoBox").style.display = "none";
     $("discVisual").style.display = lyricsVisible ? "none" : "flex";
     $("lyricsWrapper").style.display = lyricsVisible ? "flex" : "none";
@@ -1496,7 +1562,7 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
     updateTimeUI(); loadLyr(activeMedia.duration || 0);
   };
   activeMedia.play()?.then(() => {
-    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
+    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     setPlayIcons(true); loadLyr(activeMedia.duration || 0);
   }).catch(e => { if (e?.name !== "AbortError") setPlayIcons(false); });
 }
@@ -1540,7 +1606,7 @@ function togglePlay() {
   if (!activeMedia.src) return allSongs.length ? playAtIndex(0) : null;
   if (activeMedia.paused) {
     if (!isVideoMode) ensureAudioBoost(activeMedia, true);
-    if (isVideoMode) { videoEl.muted = false; videoEl.volume = 1.0; }
+    if (isVideoMode) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     activeMedia.play().catch(() => {});
     setPlayIcons(true);
   } else {
@@ -1605,7 +1671,7 @@ function updateTimeUI() {
   el.addEventListener("waiting", () => $("bufferBadge").classList.add("show"));
   el.addEventListener("playing", () => {
     $("bufferBadge").classList.remove("show");
-    if (el === videoEl) { videoEl.muted = false; videoEl.volume = 1.0; }
+    if (el === videoEl) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     setPlayIcons(true);
   });
   el.addEventListener("pause", () => {
@@ -1614,7 +1680,10 @@ function updateTimeUI() {
   el.addEventListener("canplay", () => $("bufferBadge").classList.remove("show"));
   el.addEventListener("error", () => switchToRawFallback());
   el.addEventListener("timeupdate", updateTimeUI);
-  el.addEventListener("ended", () => isRepeat ? (el.currentTime = 0, el.play()) : nextSong());
+  el.addEventListener("ended", () => {
+    if (el === videoEl) setNativeStatusBarForVideo(false);
+    isRepeat ? (el.currentTime = 0, el.play()) : nextSong();
+  });
 });
 
 function setSleepTimer(min) {
@@ -1646,28 +1715,45 @@ function cycleAudioBoost() {
 let lastTapTime = 0;
 $("videoBox").addEventListener("click", e => {
   if (e.target.closest(".video-overlay-bar")) return;
-  if (videoLocked) return showGestureFlash("🔒 Screen Locked");
+  if (videoLocked) return;
+
+  const vb = $("videoBox");
+  const isCurrentlyHidden = vb.classList.contains("hud-hidden");
+
   const now = Date.now();
   if (now - lastTapTime < 300) {
     const rect = e.currentTarget.getBoundingClientRect();
     const fwd = (e.clientX - rect.left) > rect.width / 2;
     videoEl.currentTime = fwd ? Math.min(videoEl.duration || 0, videoEl.currentTime + 10) : Math.max(0, videoEl.currentTime - 10);
     showGestureFlash(fwd ? "⏩ +10s" : "⏪ -10s");
+    showVideoHudTemporarily(5000);
+  } else {
+    if (isCurrentlyHidden) {
+      showVideoHudTemporarily(5000);
+    } else {
+      hideVideoHudNow();
+    }
   }
   lastTapTime = now;
 });
 function showGestureFlash(t) { const f = $("gestureFlash"); f.textContent = t; f.classList.add("show"); clearTimeout(f._t); f._t = setTimeout(() => f.classList.remove("show"), 650); }
-function toggleVideoLock() { videoLocked = !videoLocked; $("vLockBtn").textContent = videoLocked ? "🔒 Unlock" : "🔓 Lock"; videoEl.controls = !videoLocked; }
+function toggleVideoLock() {
+  videoLocked = !videoLocked;
+  applyVideoLockVisualState();
+}
 function cycleVideoFit() {
   if (videoLocked) return;
-  const m = ["contain", "cover", "fill"], lbl = { contain: "Fit", cover: "Zoom", fill: "Stretch" };
+  const m = ["contain", "cover", "fill"], lbl = { contain: "⛶ Fit", cover: "⛶ Zoom", fill: "⛶ Stretch" };
   videoFitMode = m[(m.indexOf(videoFitMode) + 1) % m.length];
   videoEl.style.objectFit = videoFitMode; $("vFitBtn").textContent = lbl[videoFitMode];
+  showVideoHudTemporarily(5000);
 }
 async function toggleVideoFullscreen() {
   if (videoLocked) return;
   const v = $("videoBox"), enter = !v.classList.contains("fullscreen-mode");
   v.classList.toggle("fullscreen-mode", enter); $("vFullBtn").textContent = enter ? "✕ Exit" : "⛶ Full";
+  setNativeStatusBarForVideo(enter || isVideoMode);
+  showVideoHudTemporarily(5000);
   if (enter) pushNavHistoryState("fullscreen-video");
   try {
     if (enter) { await v.requestFullscreen?.(); await screen.orientation?.lock?.("landscape"); }
@@ -1677,6 +1763,7 @@ async function toggleVideoFullscreen() {
 
 window.onNativePiPChanged = p => {
   document.body.classList.toggle("in-system-pip", !!p);
+  if (p) setNativeStatusBarForVideo(false);
   if (p && (window.isVideoMode || isVideoMode) && videoEl.currentTime > 0) {
     savedPipVideoTime = videoEl.currentTime;
   }
@@ -1720,7 +1807,7 @@ function checkMiniPipVisibility() {
   else if (!show && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
 }
 window.addEventListener("scroll", () => { checkMiniPipVisibility(); updateBottomMiniPlayer(); });
-function closeMiniPip() { videoEl.pause(); setPlayIcons(false); $("miniPipBox").style.display = "none"; }
+function closeMiniPip() { videoEl.pause(); setNativeStatusBarForVideo(false); setPlayIcons(false); $("miniPipBox").style.display = "none"; }
 
 function handleSubtitleUpload(e) {
   const f = e.target.files[0]; if (!f) return;
