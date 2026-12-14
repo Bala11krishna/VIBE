@@ -81,6 +81,7 @@ function cleanSongDisplayName(raw) {
 
 function showToast(msg) {
   const t = $("toast");
+  if (!t) return;
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(t._timer);
@@ -135,10 +136,10 @@ function notifyNativePlaybackState(forcePlaying) {
 window.handleNativeBack = function() {
   if (document.body.classList.contains("in-system-pip")) return true;
   if (document.querySelector(".modal-backdrop.open")) { closeAllModals(); return true; }
-  if ($("videoBox").classList.contains("fullscreen-mode")) { toggleVideoFullscreen(); return true; }
-  if ($("lyricsWrapper").classList.contains("immersive")) {
+  if ($("videoBox") && $("videoBox").classList.contains("fullscreen-mode")) { toggleVideoFullscreen(); return true; }
+  if ($("lyricsWrapper") && $("lyricsWrapper").classList.contains("immersive")) {
     $("lyricsWrapper").classList.remove("immersive");
-    $("immersiveBtn").classList.remove("on");
+    if ($("immersiveBtn")) $("immersiveBtn").classList.remove("on");
     return true;
   }
   if (activeTab !== "home") { switchTab("home", true); return true; }
@@ -151,14 +152,20 @@ function pushNavHistoryState(tag) { try { history.pushState({ vibeState: tag }, 
 /* ================= TOKEN-ONLY PIN LOCK & HIDE ================= */
 function refreshTokenLockUI(forceLocked) {
   const locked = forceLocked !== undefined ? forceLocked : (!!tokenLockPin && !!ghToken);
-  $("tokenUnlockedSection").style.display = locked ? "none" : "block";
-  $("tokenLockedSection").style.display = locked ? "block" : "none";
-  if (locked) { $("ghTokenInput").value = ""; $("tokenPinUnlockInput").value = ""; }
-  else { $("ghTokenInput").value = ghToken; $("tokenPinSetInput").value = tokenLockPin; }
+  if ($("tokenUnlockedSection")) $("tokenUnlockedSection").style.display = locked ? "none" : "block";
+  if ($("tokenLockedSection")) $("tokenLockedSection").style.display = locked ? "block" : "none";
+  if (locked) {
+    if ($("ghTokenInput")) $("ghTokenInput").value = "";
+    if ($("tokenPinUnlockInput")) $("tokenPinUnlockInput").value = "";
+  } else {
+    if ($("ghTokenInput")) $("ghTokenInput").value = ghToken;
+    if ($("tokenPinSetInput")) $("tokenPinSetInput").value = tokenLockPin;
+  }
 }
 
 function lockAndHideToken() {
-  const tok = $("ghTokenInput").value.trim(), pin = $("tokenPinSetInput").value.trim();
+  const tok = $("ghTokenInput") ? $("ghTokenInput").value.trim() : "";
+  const pin = $("tokenPinSetInput") ? $("tokenPinSetInput").value.trim() : "";
   if (!tok) return showToast("Paste GitHub Token first!");
   if (pin.length < 4) return showToast("Enter a PIN (min 4 digits)");
   ghToken = tok; tokenLockPin = pin;
@@ -170,7 +177,7 @@ function lockAndHideToken() {
 }
 
 function unlockAndRevealToken() {
-  if ($("tokenPinUnlockInput").value.trim() === tokenLockPin) {
+  if ($("tokenPinUnlockInput") && $("tokenPinUnlockInput").value.trim() === tokenLockPin) {
     refreshTokenLockUI(false);
     showToast("🔓 Token Unlocked!");
   } else showToast("❌ Wrong PIN");
@@ -185,7 +192,9 @@ function isSongRelatedRepo(r) {
 }
 
 async function discoverSongRepos(feedback = false) {
-  if (feedback) $("repoChecklistBox").innerHTML = `<div style="color:var(--accent);font-size:12px;text-align:center;padding:10px;">⏳ Scanning GitHub...</div>`;
+  if (feedback && $("repoChecklistBox")) {
+    $("repoChecklistBox").innerHTML = `<div style="color:var(--accent);font-size:12px;text-align:center;padding:10px;">⏳ Scanning GitHub...</div>`;
+  }
   const url = ghToken
     ? `https://api.github.com/user/repos?per_page=100&sort=updated&t=${Date.now()}`
     : `https://api.github.com/users/${ghUser}/repos?per_page=100&sort=updated&t=${Date.now()}`;
@@ -206,6 +215,7 @@ async function discoverSongRepos(feedback = false) {
 }
 
 function renderRepoChecklist() {
+  if (!$("repoChecklistBox")) return;
   const union = [...discoveredSongRepos];
   ghRepos.forEach(r => { if (!union.some(u => sameRepo(u, r))) union.push(r); });
   if (!union.length) {
@@ -226,12 +236,14 @@ function toggleSelectAllRepos() {
 }
 
 async function saveSelectedReposAndSync() {
-  if ($("tokenUnlockedSection").style.display !== "none") {
+  if ($("tokenUnlockedSection") && $("tokenUnlockedSection").style.display !== "none" && $("ghTokenInput")) {
     const val = $("ghTokenInput").value.trim();
     if (val) { ghToken = val; localStorage.setItem("vibe_gh_token", ghToken); }
   }
-  ghUser = $("ghUserInput").value.trim() || DEFAULT_USER;
-  localStorage.setItem("vibe_gh_user", ghUser);
+  if ($("ghUserInput")) {
+    ghUser = $("ghUserInput").value.trim() || DEFAULT_USER;
+    localStorage.setItem("vibe_gh_user", ghUser);
+  }
   const checked = Array.from(document.querySelectorAll(".repo-cb:checked")).map(cb => cb.value);
   if (!checked.length) return showToast("Select at least 1 repository!");
   ghRepos = checked;
@@ -432,13 +444,14 @@ function toggle8DAudio() {
   is8DAudio = !is8DAudio;
   ensureAudioBoost(activeMedia, true);
   update8DPannerLoop();
-  $("audio8dBtn").classList.toggle("on", is8DAudio);
+  if ($("audio8dBtn")) $("audio8dBtn").classList.toggle("on", is8DAudio);
   showToast(is8DAudio ? `🎧 8D ON (Speed ${d8SpeedVal.toFixed(1)} • Depth ${Math.round(d8DepthVal)}%)` : "🎧 8D Audio OFF");
 }
 
 function startDiscPulseLoop() {
   clearInterval(pulseTimer);
   const root = document.documentElement, wrap = $("discVisual");
+  if (!wrap) return;
   pulseTimer = setInterval(() => {
     const playing = !activeMedia.paused && !isVideoMode;
     wrap.classList.toggle("active-beat", playing);
@@ -504,6 +517,7 @@ function applyDynamicSongColor(seed) {
 
 /* ================= NAVIGATION, MINI PLAYER & MODALS ================= */
 function updateBottomMiniPlayer() {
+  if (!$("bottomMiniPlayer")) return;
   const show = (currentIndex >= 0 || !!activeMedia.src) && (activeTab !== "home" || window.scrollY > 360) && !document.body.classList.contains("in-system-pip");
   $("bottomMiniPlayer").classList.toggle("show", show);
 }
@@ -513,24 +527,24 @@ function switchTab(tab, fromPop = false) {
   activeTab = tab;
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-  $("view-" + tab).classList.add("active");
-  $("nav-" + tab).classList.add("active");
+  if ($("view-" + tab)) $("view-" + tab).classList.add("active");
+  if ($("nav-" + tab)) $("nav-" + tab).classList.add("active");
   if (!fromPop && tab !== "home") pushNavHistoryState("tab-" + tab);
   if (tab === "library") { renderPlaylists(); refreshRepoStats(false); }
-  if (tab === "add") $("uploadRepoSelect").innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
+  if (tab === "add" && $("uploadRepoSelect")) $("uploadRepoSelect").innerHTML = ghRepos.map(r => `<option value="${r}">${r}</option>`).join("");
   checkMiniPipVisibility();
   updateBottomMiniPlayer();
 }
 
 function openModal(id) {
   if (id === "settingsModal") {
-    $("ghUserInput").value = ghUser;
+    if ($("ghUserInput")) $("ghUserInput").value = ghUser;
     sync8DInputsUI();
     refreshTokenLockUI();
     renderRepoChecklist();
     discoverSongRepos(false);
   }
-  $(id).classList.add("open");
+  if ($(id)) $(id).classList.add("open");
   pushNavHistoryState("modal-" + id);
 }
 
@@ -618,14 +632,15 @@ async function syncAllRepositories() {
 }
 
 async function handleManualRefresh() {
-  $("refreshStorageBtn").textContent = "⏳ Syncing...";
+  if ($("refreshStorageBtn")) $("refreshStorageBtn").textContent = "⏳ Syncing...";
   showToast("Refreshing storage & songs...");
   await syncAllRepositories();
-  $("refreshStorageBtn").textContent = "🔄 Refresh";
+  if ($("refreshStorageBtn")) $("refreshStorageBtn").textContent = "🔄 Refresh";
   showToast("✅ Storage & Songs Updated!");
 }
 
 function renderRepoChips() {
+  if (!$("repoFilterChips")) return;
   let html = `<div class="chip ${activeRepoFilter === 'ALL' && !activePlaylistFilter ? 'active' : ''}" onclick="setRepoFilter('ALL')">All (${allSongs.length})</div>`;
   ghRepos.forEach(r => {
     const cnt = allSongs.filter(s => sameRepo(s.repo, r)).length;
@@ -633,25 +648,26 @@ function renderRepoChips() {
   });
   html += `<div class="chip ${activePlaylistFilter === 'Favorites' ? 'active' : ''}" onclick="setPlaylistFilter('Favorites')">❤️ Favorites (${(playlists.Favorites || []).length})</div>`;
   $("repoFilterChips").innerHTML = html;
-  $("totalCountBadge").textContent = `${allSongs.length} Songs`;
+  if ($("totalCountBadge")) $("totalCountBadge").textContent = `${allSongs.length} Songs`;
 }
 
 function setRepoFilter(repo) {
   activeRepoFilter = repo; activePlaylistFilter = null;
-  $("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
+  if ($("listHeaderTitle")) $("listHeaderTitle").textContent = repo === "ALL" ? "Up Next (All Songs)" : `Repo: ${repo}`;
   if (repo !== "ALL") pushNavHistoryState("filter-" + repo);
   renderRepoChips(); renderSongList();
 }
 
 function setPlaylistFilter(pl) {
   activePlaylistFilter = pl; activeRepoFilter = "ALL";
-  $("listHeaderTitle").textContent = `Playlist: ${pl}`;
+  if ($("listHeaderTitle")) $("listHeaderTitle").textContent = `Playlist: ${pl}`;
   pushNavHistoryState("playlist-" + pl);
   renderRepoChips(); renderSongList();
 }
 
 async function refreshRepoStats(force) {
   if (force) await syncAllRepositories();
+  if (!$("repoStatsContainer")) return;
   const stats = JSON.parse(localStorage.getItem("vibe_repo_stats") || "{}");
   $("repoStatsContainer").innerHTML = ghRepos.map(r => {
     const songs = allSongs.filter(s => sameRepo(s.repo, r));
@@ -721,7 +737,7 @@ async function deleteGitHubRepo(repo) {
 }
 
 async function createGitHubRepo() {
-  const name = sanitizeRepoName($("newRepoNameInput").value);
+  const name = sanitizeRepoName($("newRepoNameInput") ? $("newRepoNameInput").value : "");
   if (!ghToken || !name) return showToast("Enter Token & Repo Name");
   const res = await fetch("https://api.github.com/user/repos", {
     method: "POST", headers: ghHeaders(true), body: JSON.stringify({ name, auto_init: true, private: false })
@@ -731,14 +747,16 @@ async function createGitHubRepo() {
     if (!discoveredSongRepos.some(r => sameRepo(r, name))) discoveredSongRepos.push(name);
     localStorage.setItem("vibe_gh_repos", JSON.stringify(ghRepos));
     localStorage.setItem("vibe_discovered_repos", JSON.stringify(discoveredSongRepos));
-    $("newRepoNameInput").value = "";
+    if ($("newRepoNameInput")) $("newRepoNameInput").value = "";
     renderRepoChecklist(); showToast(`✅ Created repo: ${name}`); syncAllRepositories();
   } else showToast("❌ Failed to create repo");
 }
 
 /* ================= SONG LIST, DETAILS MODAL & 3-DOTS MENU ================= */
 function renderSongList() {
-  const q = $("searchInput").value.trim().toLowerCase(), sortBy = $("sortSelect").value;
+  if (!$("songList")) return;
+  const q = $("searchInput") ? $("searchInput").value.trim().toLowerCase() : "";
+  const sortBy = $("sortSelect") ? $("sortSelect").value : "az";
   let list = [...allSongs];
   if (activePlaylistFilter) {
     const ids = new Set(playlists[activePlaylistFilter] || []);
@@ -783,9 +801,9 @@ function openSongOptions(id) {
   const s = allSongs.find(x => x.id === id);
   if (!s) return;
   selectedMenuSongId = id;
-  $("optSongTitle").textContent = cleanSongDisplayName(s.fileName || s.name);
-  $("optSongRepo").textContent = `${s.isVideo ? 'Video' : 'Audio'} • Repo: ${s.repo}`;
-  $("optFavBtn").textContent = (playlists.Favorites || []).includes(id) ? "💔 Remove from Favorites" : "❤️ Add to Favorites";
+  if ($("optSongTitle")) $("optSongTitle").textContent = cleanSongDisplayName(s.fileName || s.name);
+  if ($("optSongRepo")) $("optSongRepo").textContent = `${s.isVideo ? 'Video' : 'Audio'} • Repo: ${s.repo}`;
+  if ($("optFavBtn")) $("optFavBtn").textContent = (playlists.Favorites || []).includes(id) ? "💔 Remove from Favorites" : "❤️ Add to Favorites";
   openModal("songOptionsModal");
 }
 
@@ -795,11 +813,11 @@ function openSongDetailsModal(songId) {
   editingDetailsSongId = songId;
   const det = getSongDetails(s) || {};
   const fallbackTitle = cleanSongDisplayName(s.fileName || s.name);
-  $("detSongName").value = det.songName || fallbackTitle;
-  $("detMovieName").value = det.movie || "";
-  $("detSingerName").value = det.singer || "";
-  $("detDirectorName").value = det.director || "";
-  $("detMovieYear").value = det.year || "";
+  if ($("detSongName")) $("detSongName").value = det.songName || fallbackTitle;
+  if ($("detMovieName")) $("detMovieName").value = det.movie || "";
+  if ($("detSingerName")) $("detSingerName").value = det.singer || "";
+  if ($("detDirectorName")) $("detDirectorName").value = det.director || "";
+  if ($("detMovieYear")) $("detMovieYear").value = det.year || "";
   openModal("songDetailsModal");
 }
 
@@ -807,11 +825,11 @@ async function saveSongDetails() {
   const s = allSongs.find(x => x.id === editingDetailsSongId);
   if (!s) return;
   const det = {
-    songName: $("detSongName").value.trim(),
-    movie: $("detMovieName").value.trim(),
-    singer: $("detSingerName").value.trim(),
-    director: $("detDirectorName").value.trim(),
-    year: $("detMovieYear").value.trim()
+    songName: $("detSongName") ? $("detSongName").value.trim() : "",
+    movie: $("detMovieName") ? $("detMovieName").value.trim() : "",
+    singer: $("detSingerName") ? $("detSingerName").value.trim() : "",
+    director: $("detDirectorName") ? $("detDirectorName").value.trim() : "",
+    year: $("detMovieYear") ? $("detMovieYear").value.trim() : ""
   };
   const key = `${s.repo.toLowerCase()}/${cleanSongDisplayName(s.fileName || s.name).toLowerCase()}`;
   songDetailsMap[key] = det;
@@ -821,8 +839,8 @@ async function saveSongDetails() {
 
   if (currentIndex >= 0 && allSongs[currentIndex].id === s.id) {
     const title = det.songName || cleanSongDisplayName(s.fileName || s.name);
-    $("songTitle").textContent = title;
-    $("songSub").textContent = [det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.repo}`;
+    if ($("songTitle")) $("songTitle").textContent = title;
+    if ($("songSub")) $("songSub").textContent = [det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.repo}`;
     updatePlayingSongLycBadge(s);
     notifyNativePlaybackState();
     fetchAutoLyrics(title, activeMedia.duration || 0, s);
@@ -858,7 +876,7 @@ async function songMenuAction(act) {
   if (!s) return;
   if (act === "play") playSongById(s.id);
   else if (act === "details") openSongDetailsModal(s.id);
-  else if (act === "upload_lyrics") { targetLyricsUploadSong = s; $("songLyricsUploadInput").click(); }
+  else if (act === "upload_lyrics") { targetLyricsUploadSong = s; if ($("songLyricsUploadInput")) $("songLyricsUploadInput").click(); }
   else if (act === "sync_lyrics") { openLyricsSyncStudio(s.id); }
   else if (act === "fav") toggleFavorite(s.id);
   else if (act === "playlist") {
@@ -1205,7 +1223,7 @@ function downloadGeneratedSyncLrc() {
 }
 
 async function savePastedLyricsToGitHub() {
-  const txt = $("pasteLyricsArea").value.trim();
+  const txt = $("pasteLyricsArea") ? $("pasteLyricsArea").value.trim() : "";
   if (!txt) return showToast("Paste lyrics text first!");
   const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
   if (!s) return showToast("Play a song first!");
@@ -1223,7 +1241,7 @@ function openExternalGoogleLyrics() {
   const det = getSongDetails(s);
   const query = det
     ? `${det.songName || ""} ${det.movie || ""} ${det.singer || ""} lyrics`.trim()
-    : `${normalizeLyricQuery($("songTitle").textContent)} lyrics`;
+    : `${normalizeLyricQuery($("songTitle") ? $("songTitle").textContent : "")} lyrics`;
   window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
 }
 
@@ -1244,18 +1262,19 @@ function syncActiveLyricLine(forceScroll = false) {
 function adjustLyricsOffset(d) {
   lyricsTimeOffset = Math.round((lyricsTimeOffset + d) * 10) / 10;
   const lbl = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
-  $("lyricsOffsetBadge").textContent = lbl;
+  if ($("lyricsOffsetBadge")) $("lyricsOffsetBadge").textContent = lbl;
   if (currentIndex >= 0 && allSongs[currentIndex]) localStorage.setItem("vibe_lyr_offset_" + allSongs[currentIndex].id.toLowerCase(), String(lyricsTimeOffset));
   syncActiveLyricLine(true); showToast(`Lyrics Sync: ${lbl}`);
 }
 
 function resetLyricsOffset() {
-  lyricsTimeOffset = 0; $("lyricsOffsetBadge").textContent = "0.0s";
+  lyricsTimeOffset = 0;
+  if ($("lyricsOffsetBadge")) $("lyricsOffsetBadge").textContent = "0.0s";
   if (currentIndex >= 0 && allSongs[currentIndex]) localStorage.removeItem("vibe_lyr_offset_" + allSongs[currentIndex].id.toLowerCase());
   syncActiveLyricLine(true); showToast("Lyrics Sync Reset (0.0s)");
 }
 
-function toggleLyricsFontSize() { $("lyricsBox").classList.toggle("large-font"); }
+function toggleLyricsFontSize() { if ($("lyricsBox")) $("lyricsBox").classList.toggle("large-font"); }
 
 async function copyCurrentLyrics() {
   if (!currentRawLyricsText) return showToast("No lyrics to copy");
@@ -1264,23 +1283,37 @@ async function copyCurrentLyrics() {
 
 function hideLyricsAndShowDisc() {
   lyricsVisible = false;
-  $("lyricsWrapper").classList.remove("immersive"); $("lyricsWrapper").style.display = "none";
-  $("lyricsToggleBtn").classList.remove("on"); $("immersiveBtn").classList.remove("on");
-  if (!isVideoMode) { $("discVisual").style.display = "flex"; applySavedLogo(); }
+  if ($("lyricsWrapper")) { $("lyricsWrapper").classList.remove("immersive"); $("lyricsWrapper").style.display = "none"; }
+  if ($("lyricsToggleBtn")) $("lyricsToggleBtn").classList.remove("on");
+  if ($("immersiveBtn")) $("immersiveBtn").classList.remove("on");
+  if (!isVideoMode && $("discVisual")) { $("discVisual").style.display = "flex"; applySavedLogo(); }
 }
 
 function toggleLyricsView() {
   if (lyricsVisible) hideLyricsAndShowDisc();
-  else { lyricsVisible = true; $("lyricsToggleBtn").classList.add("on"); $("discVisual").style.display = "none"; $("lyricsWrapper").style.display = "flex"; syncActiveLyricLine(true); }
+  else {
+    lyricsVisible = true;
+    if ($("lyricsToggleBtn")) $("lyricsToggleBtn").classList.add("on");
+    if ($("discVisual")) $("discVisual").style.display = "none";
+    if ($("lyricsWrapper")) $("lyricsWrapper").style.display = "flex";
+    syncActiveLyricLine(true);
+  }
 }
 
 function toggleImmersiveLyrics() {
   const w = $("lyricsWrapper"), b = $("immersiveBtn");
+  if (!w || !b) return;
   if (w.classList.contains("immersive")) { w.classList.remove("immersive"); b.classList.remove("on"); }
-  else { lyricsVisible = true; $("lyricsToggleBtn").classList.add("on"); $("discVisual").style.display = "none"; w.style.display = "flex"; w.classList.add("immersive"); b.classList.add("on"); pushNavHistoryState("immersive-lyrics"); syncActiveLyricLine(true); }
+  else {
+    lyricsVisible = true;
+    if ($("lyricsToggleBtn")) $("lyricsToggleBtn").classList.add("on");
+    if ($("discVisual")) $("discVisual").style.display = "none";
+    w.style.display = "flex"; w.classList.add("immersive"); b.classList.add("on");
+    pushNavHistoryState("immersive-lyrics"); syncActiveLyricLine(true);
+  }
 }
 
-const normalizeLyricQuery = raw => cleanSongDisplayName(raw)
+const normalizeLyricQuery = raw => cleanSongDisplayName(raw || "")
   .replace(/\(.*?\)|\[.*?\]/g, " ")
   .replace(/320\s*kbps|128\s*kbps|mp3|full\s*video|video\s*song|lyrical|official|audio|hd|4k|telugu|hindi|tamil|song|from/gi, " ")
   .replace(/\s+/g, " ").trim();
@@ -1289,7 +1322,7 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
   parsedLyrics = []; currentRawLyricsText = "";
   const off = songObj ? parseFloat(localStorage.getItem("vibe_lyr_offset_" + songObj.id.toLowerCase()) || "0") : 0;
   lyricsTimeOffset = isNaN(off) ? 0 : off;
-  $("lyricsOffsetBadge").textContent = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
+  if ($("lyricsOffsetBadge")) $("lyricsOffsetBadge").textContent = `${lyricsTimeOffset > 0 ? "+" : ""}${lyricsTimeOffset.toFixed(1)}s`;
 
   const cleanFull = cleanSongDisplayName(songObj?.fileName || rawTitle), repo = songObj?.repo || "";
   const det = getSongDetails(songObj);
@@ -1300,7 +1333,7 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
     if (loc) return renderLyricsContent(loc, "Saved Custom Lyrics");
     const gitMeta = repoLyricsMap[`${repo.toLowerCase()}/${cleanFull.toLowerCase()}`];
     if (gitMeta?.rawUrl) {
-      $("lyricsBox").innerHTML = `<div style="color:var(--accent);padding-top:42px;">☁️ Loading GitHub lyrics...</div>`;
+      if ($("lyricsBox")) $("lyricsBox").innerHTML = `<div style="color:var(--accent);padding-top:42px;">☁️ Loading GitHub lyrics...</div>`;
       try {
         const res = await fetch(`${gitMeta.rawUrl}?t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
         if (res.ok) { const txt = await res.text(); localStorage.setItem(locKey, txt); return renderLyricsContent(txt, `GitHub (${gitMeta.fileName})`); }
@@ -1312,7 +1345,7 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
   const pick = localStorage.getItem("vibe_lyr_pick_" + baseQuery.toLowerCase());
   if (pick) { const p = JSON.parse(pick); return renderLyricsContent(p.syncedLyrics || p.plainLyrics || "", "Saved Pick"); }
 
-  $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching LRCLIB & Lyrics.ovh for "${baseQuery}"...</div>`;
+  if ($("lyricsBox")) $("lyricsBox").innerHTML = `<div style="color:var(--muted);padding-top:42px;">🔍 Searching LRCLIB & Lyrics.ovh for "${baseQuery}"...</div>`;
   const tries = [];
   if (det?.songName && det?.movie) tries.push(`${det.songName} ${det.movie}`);
   if (det?.songName && det?.singer) tries.push(`${det.songName} ${det.singer}`);
@@ -1358,17 +1391,20 @@ async function fetchAutoLyrics(rawTitle, dur = 0, songObj = null) {
       }
     }
 
-    $("lyricsBox").innerHTML = `<div style="padding-top:26px;color:var(--muted);font-size:13px;">
-      Lyrics not found in APIs for "${baseQuery}"<br/>
-      <span style="font-size:11px;">Add <b>ℹ️ Details</b> or tap <b>🔍 Find</b> to Google & Paste</span>
-    </div>`;
+    if ($("lyricsBox")) {
+      $("lyricsBox").innerHTML = `<div style="padding-top:26px;color:var(--muted);font-size:13px;">
+        Lyrics not found in APIs for "${baseQuery}"<br/>
+        <span style="font-size:11px;">Add <b>ℹ️ Details</b> or tap <b>🔍 Find</b> to Google & Paste</span>
+      </div>`;
+    }
   } catch (e) {
-    $("lyricsBox").innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below</div>`;
+    if ($("lyricsBox")) $("lyricsBox").innerHTML = `<div style="padding-top:42px;color:var(--muted);">Offline — tap ⬆️ .LRC below</div>`;
   }
 }
 
 function renderLyricsContent(txt, badge = "") {
   parsedLyrics = []; currentRawLyricsText = txt || "";
+  if (!$("lyricsBox")) return;
   const timed = txt.split("\n").map(l => {
     const m = l.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)/);
     return m ? { time: parseInt(m[1], 10) * 60 + parseFloat(m[2]), text: m[3].trim() } : null;
@@ -1386,16 +1422,16 @@ function renderLyricsContent(txt, badge = "") {
 function openLyricsSearchModal() {
   const s = currentIndex >= 0 ? allSongs[currentIndex] : null;
   const det = getSongDetails(s);
-  const cur = $("songTitle").textContent;
-  $("pasteLyricsArea").value = "";
-  $("manualLyricsInput").value = det ? `${det.songName || ""} ${det.movie || ""}`.trim() : (cur !== "No Song Selected" ? normalizeLyricQuery(cur) : "");
+  const cur = $("songTitle") ? $("songTitle").textContent : "";
+  if ($("pasteLyricsArea")) $("pasteLyricsArea").value = "";
+  if ($("manualLyricsInput")) $("manualLyricsInput").value = det ? `${det.songName || ""} ${det.movie || ""}`.trim() : (cur !== "No Song Selected" ? normalizeLyricQuery(cur) : "");
   openModal("lyricsSearchModal");
-  if ($("manualLyricsInput").value) executeManualLyricsSearch();
+  if ($("manualLyricsInput") && $("manualLyricsInput").value) executeManualLyricsSearch();
 }
 
 async function executeManualLyricsSearch() {
-  const q = $("manualLyricsInput").value.trim();
-  if (!q) return;
+  const q = $("manualLyricsInput") ? $("manualLyricsInput").value.trim() : "";
+  if (!q || !$("lyricsCandidateList")) return;
   $("lyricsCandidateList").innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;">Searching "${q}"...</div>`;
   try {
     const res = await (await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`)).json();
@@ -1408,7 +1444,7 @@ async function executeManualLyricsSearch() {
 async function selectLyricCandidate(i) {
   const p = lastSearchResults[i];
   if (!p) return;
-  const q = normalizeLyricQuery($("songTitle").textContent);
+  const q = normalizeLyricQuery($("songTitle") ? $("songTitle").textContent : "");
   if (q) localStorage.setItem("vibe_lyr_pick_" + q.toLowerCase(), JSON.stringify(p));
   const txt = p.syncedLyrics || p.plainLyrics || "";
   renderLyricsContent(txt, p.trackName || "Selected");
@@ -1440,7 +1476,7 @@ function showVideoHudTemporarily(autoHideMs = 5000) {
   if (videoLocked) return;
 
   const isFs = vb.classList.contains("fullscreen-mode");
-  if (isFs || (!videoEl.paused && isVideoMode)) {
+  if (isFs || (videoEl && !videoEl.paused && isVideoMode)) {
     videoHudAutoHideTimer = setTimeout(() => {
       if (videoLocked) return;
       vb.classList.add("hud-hidden");
@@ -1471,10 +1507,10 @@ function applyVideoLockVisualState() {
   if (videoLocked) {
     clearTimeout(videoHudAutoHideTimer);
     vb.classList.remove("hud-hidden");
-    videoEl.controls = false;
+    if (videoEl) videoEl.controls = false;
     setNativeStatusBarForVideo(true);
   } else {
-    videoEl.controls = false;
+    if (videoEl) videoEl.controls = false;
     showVideoHudTemporarily(5000);
   }
 }
@@ -1490,9 +1526,11 @@ async function playAtIndex(idx, startSec = 0) {
   const sub = det ? ([det.movie, det.singer, det.year].filter(Boolean).join(" • ") || `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`) : `${s.isVideo ? 'Video' : 'Audio'} • ${s.repo}`;
   currentRawFallbackUrl = s.rawUrl || "";
   applyDynamicSongColor(title + s.id);
-  $("songTitle").textContent = title; $("songSub").textContent = sub;
+  if ($("songTitle")) $("songTitle").textContent = title;
+  if ($("songSub")) $("songSub").textContent = sub;
   updatePlayingSongLycBadge(s);
-  $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = sub;
+  if ($("miniPlayerTitle")) $("miniPlayerTitle").textContent = title;
+  if ($("miniPlayerSub")) $("miniPlayerSub").textContent = sub;
   notifyNativePlaybackState(true);
 
   let url = s.url;
@@ -1504,25 +1542,23 @@ async function playAtIndex(idx, startSec = 0) {
 
 function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAudioGraph = true, keepExistingSrc = false) {
   if (!keepExistingSrc) {
-    audioEl.pause();
-    videoEl.pause();
+    try { audioEl.pause(); } catch (e) {}
+    try { videoEl.pause(); } catch (e) {}
   }
   window.isVideoMode = isVid;
   isVideoMode = isVid;
-  $("videoSubText").textContent = ""; $("audioSubText").textContent = "";
+  if ($("videoSubText")) $("videoSubText").textContent = "";
+  if ($("audioSubText")) $("audioSubText").textContent = "";
 
   if (isVid) {
     videoLocked = false;
-    if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
-    $("discVisual").style.display = "none";
-    $("lyricsWrapper").style.display = "none";
-    $("lyricsWrapper").classList.remove("immersive");
-    $("videoBox").style.display = "block";
+    if ($("videoBox") && videoEl && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
+    if ($("discVisual")) $("discVisual").style.display = "none";
+    if ($("lyricsWrapper")) { $("lyricsWrapper").style.display = "none"; $("lyricsWrapper").classList.remove("immersive"); }
+    if ($("videoBox")) $("videoBox").style.display = "block";
     window.activeMedia = videoEl;
     activeMedia = videoEl;
-    videoEl.muted = false;
-    videoEl.volume = 1.0;
-    videoEl.controls = false;
+    if (videoEl) { videoEl.muted = false; videoEl.volume = 1.0; videoEl.controls = false; }
     applyVideoLockVisualState();
     showVideoHudTemporarily(5000);
   } else {
@@ -1530,17 +1566,16 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
     clearTimeout(videoHudAutoHideTimer);
     if ($("videoBox")) $("videoBox").classList.remove("video-locked", "hud-hidden");
     setNativeStatusBarForVideo(false);
-    $("videoBox").style.display = "none";
-    $("discVisual").style.display = lyricsVisible ? "none" : "flex";
-    $("lyricsWrapper").style.display = lyricsVisible ? "flex" : "none";
+    if ($("videoBox")) $("videoBox").style.display = "none";
+    if ($("discVisual")) $("discVisual").style.display = lyricsVisible ? "none" : "flex";
+    if ($("lyricsWrapper")) $("lyricsWrapper").style.display = lyricsVisible ? "flex" : "none";
     window.activeMedia = audioEl;
     activeMedia = audioEl;
-    audioEl.muted = false;
-    audioEl.volume = 1.0;
+    if (audioEl) { audioEl.muted = false; audioEl.volume = 1.0; }
   }
 
-  if (keepExistingSrc && activeMedia.src) {
-    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
+  if (keepExistingSrc && activeMedia && activeMedia.src) {
+    if (isVid && videoEl) { videoEl.muted = false; videoEl.volume = 1.0; }
     if (activeMedia.paused) {
       activeMedia.play()?.then(() => setPlayIcons(true)).catch(() => {});
     }
@@ -1548,7 +1583,8 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
   }
 
   savedPipVideoTime = startSec || 0;
-  $("bufferBadge").classList.add("show");
+  if ($("bufferBadge")) $("bufferBadge").classList.add("show");
+  if (!activeMedia) return;
   activeMedia.src = url;
   activeMedia.load();
   activeMedia.playbackRate = playbackSpeed;
@@ -1558,11 +1594,11 @@ function setupMediaMode(isVid, url, title, startSec = 0, songObj = null, allowAu
   const loadLyr = d => { if (!lyrDone && !isVid) { lyrDone = true; fetchAutoLyrics(title, d, songObj); } };
   activeMedia.onloadedmetadata = () => {
     if (startSec > 0 && startSec < activeMedia.duration - 2) activeMedia.currentTime = startSec;
-    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; }
+    if (isVid && videoEl) { videoEl.muted = false; videoEl.volume = 1.0; }
     updateTimeUI(); loadLyr(activeMedia.duration || 0);
   };
   activeMedia.play()?.then(() => {
-    if (isVid) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
+    if (isVid && videoEl) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     setPlayIcons(true); loadLyr(activeMedia.duration || 0);
   }).catch(e => { if (e?.name !== "AbortError") setPlayIcons(false); });
 }
@@ -1585,14 +1621,14 @@ window.playExternalStream = function(url, name, mime) {
     activeTab = "home";
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-    $("view-home").classList.add("active");
-    $("nav-home").classList.add("active");
+    if ($("view-home")) $("view-home").classList.add("active");
+    if ($("nav-home")) $("nav-home").classList.add("active");
   }
-  $("songTitle").textContent = title;
-  $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
+  if ($("songTitle")) $("songTitle").textContent = title;
+  if ($("songSub")) $("songSub").textContent = `${isVid ? 'Video' : 'Audio'} • File Manager`;
   updatePlayingSongLycBadge(null);
-  $("miniPlayerTitle").textContent = title;
-  $("miniPlayerSub").textContent = "File Manager";
+  if ($("miniPlayerTitle")) $("miniPlayerTitle").textContent = title;
+  if ($("miniPlayerSub")) $("miniPlayerSub").textContent = "File Manager";
   notifyNativePlaybackState(true);
   setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false, false);
   if (isVid) {
@@ -1603,10 +1639,10 @@ window.playExternalStream = function(url, name, mime) {
 };
 
 function togglePlay() {
-  if (!activeMedia.src) return allSongs.length ? playAtIndex(0) : null;
+  if (!activeMedia || !activeMedia.src) return allSongs.length ? playAtIndex(0) : null;
   if (activeMedia.paused) {
     if (!isVideoMode) ensureAudioBoost(activeMedia, true);
-    if (isVideoMode) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
+    if (isVideoMode && videoEl) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     activeMedia.play().catch(() => {});
     setPlayIcons(true);
   } else {
@@ -1616,11 +1652,11 @@ function togglePlay() {
 }
 
 function setPlayIcons(p) {
-  $("playBtn").textContent = p ? "⏸" : "▶";
-  $("miniPlayBtn").textContent = p ? "⏸" : "▶";
-  $("discSpinner").classList.toggle("playing", p);
-  $("discVisual").classList.toggle("active-beat", p && !isVideoMode);
-  $("miniPlayerThumb").classList.toggle("playing", p);
+  if ($("playBtn")) $("playBtn").textContent = p ? "⏸" : "▶";
+  if ($("miniPlayBtn")) $("miniPlayBtn").textContent = p ? "⏸" : "▶";
+  if ($("discSpinner")) $("discSpinner").classList.toggle("playing", p);
+  if ($("discVisual")) $("discVisual").classList.toggle("active-beat", p && !isVideoMode);
+  if ($("miniPlayerThumb")) $("miniPlayerThumb").classList.toggle("playing", p);
   notifyNativePlaybackState(!!p);
 }
 
@@ -1636,31 +1672,37 @@ function nextSong() {
 
 function prevSong() {
   if (!allSongs.length) return;
-  if (activeMedia.currentTime > 4) { activeMedia.currentTime = 0; return; }
+  if (activeMedia && activeMedia.currentTime > 4) { activeMedia.currentTime = 0; return; }
   playAtIndex((currentIndex - 1 + allSongs.length) % allSongs.length);
 }
 
 function toggleShuffle() {
   isShuffle = !isShuffle; shuffleHistory.clear();
   if (currentIndex >= 0) shuffleHistory.add(currentIndex);
-  $("shuffleBtn").classList.toggle("active", isShuffle);
+  if ($("shuffleBtn")) $("shuffleBtn").classList.toggle("active", isShuffle);
   showToast(isShuffle ? "Smart Shuffle ON" : "Shuffle OFF");
 }
 
-function toggleRepeat() { isRepeat = !isRepeat; $("repeatBtn").classList.toggle("active", isRepeat); showToast(isRepeat ? "Repeat One ON" : "Repeat OFF"); }
-function seekMedia(pct) { if (activeMedia.duration) { activeMedia.currentTime = (pct / 100) * activeMedia.duration; syncActiveLyricLine(true); } }
+function toggleRepeat() {
+  isRepeat = !isRepeat;
+  if ($("repeatBtn")) $("repeatBtn").classList.toggle("active", isRepeat);
+  showToast(isRepeat ? "Repeat One ON" : "Repeat OFF");
+}
+function seekMedia(pct) { if (activeMedia && activeMedia.duration) { activeMedia.currentTime = (pct / 100) * activeMedia.duration; syncActiveLyricLine(true); } }
 function formatTime(sec) { if (!sec || isNaN(sec)) return "0:00"; return `${Math.floor(sec / 60)}:${Math.floor(sec % 60) < 10 ? "0" : ""}${Math.floor(sec % 60)}`; }
 
 function updateTimeUI() {
-  const cur = activeMedia.currentTime || 0, dur = activeMedia.duration || 0;
-  $("curTime").textContent = formatTime(cur); $("durTime").textContent = formatTime(dur);
-  if (dur > 0) $("seekBar").value = (cur / dur) * 100;
+  const cur = activeMedia ? (activeMedia.currentTime || 0) : 0;
+  const dur = activeMedia ? (activeMedia.duration || 0) : 0;
+  if ($("curTime")) $("curTime").textContent = formatTime(cur);
+  if ($("durTime")) $("durTime").textContent = formatTime(dur);
+  if (dur > 0 && $("seekBar")) $("seekBar").value = (cur / dur) * 100;
   if (isVideoMode && cur > 0.2) savedPipVideoTime = cur;
   if (parsedLyrics.length && lyricsVisible) syncActiveLyricLine(false);
   if (subtitleCues.length) {
     const cue = subtitleCues.find(c => cur >= c.start && cur <= c.end);
-    $("videoSubText").textContent = isVideoMode && cue ? cue.text : "";
-    $("audioSubText").textContent = !isVideoMode && cue ? cue.text : "";
+    if ($("videoSubText")) $("videoSubText").textContent = isVideoMode && cue ? cue.text : "";
+    if ($("audioSubText")) $("audioSubText").textContent = !isVideoMode && cue ? cue.text : "";
   }
   if (currentIndex >= 0 && Math.floor(cur) % 3 === 0 && cur > 2) {
     localStorage.setItem("vibe_resume_state", JSON.stringify({ id: allSongs[currentIndex].id, time: cur }));
@@ -1668,16 +1710,17 @@ function updateTimeUI() {
 }
 
 [audioEl, videoEl].forEach(el => {
-  el.addEventListener("waiting", () => $("bufferBadge").classList.add("show"));
+  if (!el) return;
+  el.addEventListener("waiting", () => { if ($("bufferBadge")) $("bufferBadge").classList.add("show"); });
   el.addEventListener("playing", () => {
-    $("bufferBadge").classList.remove("show");
+    if ($("bufferBadge")) $("bufferBadge").classList.remove("show");
     if (el === videoEl) { videoEl.muted = false; videoEl.volume = 1.0; showVideoHudTemporarily(5000); }
     setPlayIcons(true);
   });
   el.addEventListener("pause", () => {
     if (!document.body.classList.contains("in-system-pip")) setPlayIcons(false);
   });
-  el.addEventListener("canplay", () => $("bufferBadge").classList.remove("show"));
+  el.addEventListener("canplay", () => { if ($("bufferBadge")) $("bufferBadge").classList.remove("show"); });
   el.addEventListener("error", () => switchToRawFallback());
   el.addEventListener("timeupdate", updateTimeUI);
   el.addEventListener("ended", () => {
@@ -1688,70 +1731,93 @@ function updateTimeUI() {
 
 function setSleepTimer(min) {
   clearInterval(sleepInterval); closeAllModals();
-  if (min <= 0) { sleepEndTime = 0; $("sleepCountdownLabel").textContent = ""; $("sleepTopBtn").classList.remove("active"); return showToast("Sleep Timer Off"); }
-  sleepEndTime = Date.now() + min * 60000; $("sleepTopBtn").classList.add("active"); showToast(`Sleep Timer: ${min} min`);
+  if (min <= 0) {
+    sleepEndTime = 0;
+    if ($("sleepCountdownLabel")) $("sleepCountdownLabel").textContent = "";
+    if ($("sleepTopBtn")) $("sleepTopBtn").classList.remove("active");
+    return showToast("Sleep Timer Off");
+  }
+  sleepEndTime = Date.now() + min * 60000;
+  if ($("sleepTopBtn")) $("sleepTopBtn").classList.add("active");
+  showToast(`Sleep Timer: ${min} min`);
   sleepInterval = setInterval(() => {
     const rem = sleepEndTime - Date.now();
-    if (rem <= 0) { clearInterval(sleepInterval); activeMedia.pause(); setPlayIcons(false); $("sleepCountdownLabel").textContent = ""; $("sleepTopBtn").classList.remove("active"); showToast("😴 Sleep Timer stopped playback"); }
-    else $("sleepCountdownLabel").textContent = `⏱️ ${Math.floor(rem / 60000)}:${Math.floor((rem % 60000) / 1000) < 10 ? "0" : ""}${Math.floor((rem % 60000) / 1000)}`;
+    if (rem <= 0) {
+      clearInterval(sleepInterval);
+      if (activeMedia) activeMedia.pause();
+      setPlayIcons(false);
+      if ($("sleepCountdownLabel")) $("sleepCountdownLabel").textContent = "";
+      if ($("sleepTopBtn")) $("sleepTopBtn").classList.remove("active");
+      showToast("😴 Sleep Timer stopped playback");
+    } else if ($("sleepCountdownLabel")) {
+      $("sleepCountdownLabel").textContent = `⏱️ ${Math.floor(rem / 60000)}:${Math.floor((rem % 60000) / 1000) < 10 ? "0" : ""}${Math.floor((rem % 60000) / 1000)}`;
+    }
   }, 1000);
 }
 
 function cyclePlaybackSpeed() {
   const s = [0.75, 1.0, 1.25, 1.5, 2.0];
   playbackSpeed = s[(s.indexOf(playbackSpeed) + 1) % s.length];
-  activeMedia.playbackRate = playbackSpeed;
-  $("speedBtn").textContent = `⚡ ${playbackSpeed}x`; $("speedBtn").classList.toggle("on", playbackSpeed !== 1.0);
+  if (activeMedia) activeMedia.playbackRate = playbackSpeed;
+  if ($("speedBtn")) { $("speedBtn").textContent = `⚡ ${playbackSpeed}x`; $("speedBtn").classList.toggle("on", playbackSpeed !== 1.0); }
 }
 
 function cycleAudioBoost() {
   const l = [1.0, 1.5, 2.0];
   audioBoostLevel = l[(l.indexOf(audioBoostLevel) + 1) % l.length];
   ensureAudioBoost(activeMedia, true); if (gainNode) gainNode.gain.value = audioBoostLevel;
-  $("boostBtn").textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`; $("boostBtn").classList.toggle("on", audioBoostLevel > 1.0);
+  if ($("boostBtn")) { $("boostBtn").textContent = `🔊 ${Math.round(audioBoostLevel * 100)}%`; $("boostBtn").classList.toggle("on", audioBoostLevel > 1.0); }
   showToast(`Audio Boost: ${Math.round(audioBoostLevel * 100)}%`);
 }
 
 let lastTapTime = 0;
-$("videoBox").addEventListener("click", e => {
-  if (e.target.closest(".video-overlay-bar")) return;
-  if (videoLocked) return;
+if ($("videoBox")) {
+  $("videoBox").addEventListener("click", e => {
+    if (e.target.closest(".video-overlay-bar")) return;
+    if (videoLocked) return;
 
-  const vb = $("videoBox");
-  const isCurrentlyHidden = vb.classList.contains("hud-hidden");
+    const vb = $("videoBox");
+    const isCurrentlyHidden = vb.classList.contains("hud-hidden");
 
-  const now = Date.now();
-  if (now - lastTapTime < 300) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const fwd = (e.clientX - rect.left) > rect.width / 2;
-    videoEl.currentTime = fwd ? Math.min(videoEl.duration || 0, videoEl.currentTime + 10) : Math.max(0, videoEl.currentTime - 10);
-    showGestureFlash(fwd ? "⏩ +10s" : "⏪ -10s");
-    showVideoHudTemporarily(5000);
-  } else {
-    if (isCurrentlyHidden) {
+    const now = Date.now();
+    if (now - lastTapTime < 300) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const fwd = (e.clientX - rect.left) > rect.width / 2;
+      if (videoEl) {
+        videoEl.currentTime = fwd ? Math.min(videoEl.duration || 0, videoEl.currentTime + 10) : Math.max(0, videoEl.currentTime - 10);
+      }
+      showGestureFlash(fwd ? "⏩ +10s" : "⏪ -10s");
       showVideoHudTemporarily(5000);
     } else {
-      hideVideoHudNow();
+      if (isCurrentlyHidden) {
+        showVideoHudTemporarily(5000);
+      } else {
+        hideVideoHudNow();
+      }
     }
-  }
-  lastTapTime = now;
-});
-function showGestureFlash(t) { const f = $("gestureFlash"); f.textContent = t; f.classList.add("show"); clearTimeout(f._t); f._t = setTimeout(() => f.classList.remove("show"), 650); }
+    lastTapTime = now;
+  });
+}
+function showGestureFlash(t) { const f = $("gestureFlash"); if (!f) return; f.textContent = t; f.classList.add("show"); clearTimeout(f._t); f._t = setTimeout(() => f.classList.remove("show"), 650); }
 function toggleVideoLock() {
   videoLocked = !videoLocked;
   applyVideoLockVisualState();
 }
 function cycleVideoFit() {
-  if (videoLocked) return;
+  if (videoLocked || !videoEl) return;
   const m = ["contain", "cover", "fill"], lbl = { contain: "⛶ Fit", cover: "⛶ Zoom", fill: "⛶ Stretch" };
   videoFitMode = m[(m.indexOf(videoFitMode) + 1) % m.length];
-  videoEl.style.objectFit = videoFitMode; $("vFitBtn").textContent = lbl[videoFitMode];
+  videoEl.style.objectFit = videoFitMode;
+  if ($("vFitBtn")) $("vFitBtn").textContent = lbl[videoFitMode];
   showVideoHudTemporarily(5000);
 }
 async function toggleVideoFullscreen() {
   if (videoLocked) return;
-  const v = $("videoBox"), enter = !v.classList.contains("fullscreen-mode");
-  v.classList.toggle("fullscreen-mode", enter); $("vFullBtn").textContent = enter ? "✕ Exit" : "⛶ Full";
+  const v = $("videoBox");
+  if (!v) return;
+  const enter = !v.classList.contains("fullscreen-mode");
+  v.classList.toggle("fullscreen-mode", enter);
+  if ($("vFullBtn")) $("vFullBtn").textContent = enter ? "✕ Exit" : "⛶ Full";
   setNativeStatusBarForVideo(enter || isVideoMode);
   showVideoHudTemporarily(5000);
   if (enter) pushNavHistoryState("fullscreen-video");
@@ -1764,7 +1830,7 @@ async function toggleVideoFullscreen() {
 window.onNativePiPChanged = p => {
   document.body.classList.toggle("in-system-pip", !!p);
   if (p) setNativeStatusBarForVideo(false);
-  if (p && (window.isVideoMode || isVideoMode) && videoEl.currentTime > 0) {
+  if (p && (window.isVideoMode || isVideoMode) && videoEl && videoEl.currentTime > 0) {
     savedPipVideoTime = videoEl.currentTime;
   }
   if (window.isVideoMode || isVideoMode) {
@@ -1772,42 +1838,45 @@ window.onNativePiPChanged = p => {
       activeTab = "home";
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
       document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-      $("view-home").classList.add("active");
-      $("nav-home").classList.add("active");
+      if ($("view-home")) $("view-home").classList.add("active");
+      if ($("nav-home")) $("nav-home").classList.add("active");
     }
-    if (!$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
-    $("videoBox").style.display = "block";
-    $("discVisual").style.display = "none";
+    if ($("videoBox") && videoEl && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
+    if ($("videoBox")) $("videoBox").style.display = "block";
+    if ($("discVisual")) $("discVisual").style.display = "none";
     window.activeMedia = videoEl;
     activeMedia = videoEl;
-    videoEl.muted = false;
-    videoEl.volume = 1.0;
-    if (!p && savedPipVideoTime > 0 && Math.abs((videoEl.currentTime || 0) - savedPipVideoTime) > 1.2) {
-      try { videoEl.currentTime = savedPipVideoTime; } catch (e) {}
-    }
-    if (videoEl.src && videoEl.paused) {
-      videoEl.play().then(() => setPlayIcons(true)).catch(() => {});
+    if (videoEl) {
+      videoEl.muted = false;
+      videoEl.volume = 1.0;
+      if (!p && savedPipVideoTime > 0 && Math.abs((videoEl.currentTime || 0) - savedPipVideoTime) > 1.2) {
+        try { videoEl.currentTime = savedPipVideoTime; } catch (e) {}
+      }
+      if (videoEl.src && videoEl.paused) {
+        videoEl.play().then(() => setPlayIcons(true)).catch(() => {});
+      }
     }
   }
   updateBottomMiniPlayer();
 };
 
 function triggerSystemPiP() {
-  if ((window.isVideoMode || isVideoMode) && videoEl.currentTime > 0) {
+  if ((window.isVideoMode || isVideoMode) && videoEl && videoEl.currentTime > 0) {
     savedPipVideoTime = videoEl.currentTime;
   }
   if (window.AndroidVibe?.enterPiP) window.AndroidVibe.enterPiP();
-  else videoEl.requestPictureInPicture?.().catch(() => {});
+  else if (videoEl) videoEl.requestPictureInPicture?.().catch(() => {});
 }
 
 function checkMiniPipVisibility() {
-  const show = isVideoMode && !videoEl.paused && !$("videoBox").classList.contains("fullscreen-mode") && !document.body.classList.contains("in-system-pip") && (window.scrollY > 260 || activeTab !== "home");
+  if (!$("miniPipBox") || !videoEl) return;
+  const show = isVideoMode && !videoEl.paused && !$("videoBox")?.classList.contains("fullscreen-mode") && !document.body.classList.contains("in-system-pip") && (window.scrollY > 260 || activeTab !== "home");
   $("miniPipBox").style.display = show ? "block" : "none";
-  if (show && !$("miniPipSlot").contains(videoEl)) $("miniPipSlot").appendChild(videoEl);
-  else if (!show && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
+  if (show && $("miniPipSlot") && !$("miniPipSlot").contains(videoEl)) $("miniPipSlot").appendChild(videoEl);
+  else if (!show && $("videoBox") && !$("videoBox").contains(videoEl)) $("videoBox").prepend(videoEl);
 }
 window.addEventListener("scroll", () => { checkMiniPipVisibility(); updateBottomMiniPlayer(); });
-function closeMiniPip() { videoEl.pause(); setNativeStatusBarForVideo(false); setPlayIcons(false); $("miniPipBox").style.display = "none"; }
+function closeMiniPip() { try { videoEl.pause(); } catch (e) {} setNativeStatusBarForVideo(false); setPlayIcons(false); if ($("miniPipBox")) $("miniPipBox").style.display = "none"; }
 
 function handleSubtitleUpload(e) {
   const f = e.target.files[0]; if (!f) return;
@@ -1828,6 +1897,7 @@ function parseSrtOrVtt(raw) {
 /* ================= CUMULATIVE BATCH UPLOAD & LOCAL FILES ================= */
 function renderBatchQueuePreview() {
   const lbl = $("batchPickLabel"), prev = $("batchSelectedPreview");
+  if (!lbl || !prev) return;
   if (!selectedBatchFiles.length) { lbl.textContent = "Tap to add songs to upload queue"; lbl.style.color = "var(--muted)"; prev.style.display = "none"; return; }
   lbl.textContent = `✅ ${selectedBatchFiles.length} file(s) in queue (Tap to add more)`; lbl.style.color = "var(--accent)";
   prev.style.display = "block";
@@ -1839,15 +1909,15 @@ function onBatchFilesSelected(e) {
   e.target.value = ""; renderBatchQueuePreview();
 }
 async function startBatchGitHubUpload() {
-  const files = [...selectedBatchFiles], repo = $("uploadRepoSelect").value, status = $("uploadStatusText");
+  const files = [...selectedBatchFiles], repo = $("uploadRepoSelect") ? $("uploadRepoSelect").value : "", status = $("uploadStatusText");
   if (!ghToken) { showToast("Set GitHub Token first!"); return openModal("settingsModal"); }
   if (!files.length) return showToast("Select files first");
-  $("batchUploadBtn").disabled = true;
+  if ($("batchUploadBtn")) $("batchUploadBtn").disabled = true;
   let ok = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i], ext = f.name.includes(".") ? f.name.substring(f.name.lastIndexOf(".")) : ".mp3";
     const title = cleanSongDisplayName(f.name) || `Song_${i + 1}`, fileName = `${title}${ext}`;
-    status.textContent = `⏳ Uploading (${i + 1}/${files.length}): ${fileName}...`;
+    if (status) status.textContent = `⏳ Uploading (${i + 1}/${files.length}): ${fileName}...`;
     try {
       const api = `https://api.github.com/repos/${ghUser}/${repo}/contents/${encodeURIComponent(fileName)}`;
       let sha = null;
@@ -1867,14 +1937,17 @@ async function startBatchGitHubUpload() {
       }
     } catch (e) {}
   }
-  $("batchUploadBtn").disabled = false;
-  if (ok > 0) { status.textContent = `✅ Uploaded ${ok}/${files.length} files!`; showToast(`✅ ${ok} files added!`); selectedBatchFiles = []; renderBatchQueuePreview(); await syncAllRepositories(); }
+  if ($("batchUploadBtn")) $("batchUploadBtn").disabled = false;
+  if (ok > 0) {
+    if (status) status.textContent = `✅ Uploaded ${ok}/${files.length} files!`;
+    showToast(`✅ ${ok} files added!`); selectedBatchFiles = []; renderBatchQueuePreview(); await syncAllRepositories();
+  }
 }
 
 function loadLocalFiles(e) {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  $("localPickLabel").textContent = `✅ ${files.length} local file(s) loaded`;
+  if ($("localPickLabel")) $("localPickLabel").textContent = `✅ ${files.length} local file(s) loaded`;
   files.forEach((f, i) => allSongs.unshift({ id: `local_${Date.now()}_${i}`, name: cleanSongDisplayName(f.name), fileName: f.name, repo: "Local Phone", url: URL.createObjectURL(f), addedAt: Date.now() + i, isVideo: f.type.startsWith("video/") || /\.(mp4|mkv|webm)$/i.test(f.name) }));
   renderRepoChips(); renderSongList(); playAtIndex(0); switchTab("home", true);
 }
@@ -1888,6 +1961,7 @@ function toggleFavorite(id) {
 }
 function createNewPlaylist() { const n = prompt("New Playlist Name:"); if (n?.trim()) { playlists[n.trim()] = []; localStorage.setItem("vibe_playlists", JSON.stringify(playlists)); renderPlaylists(); } }
 function renderPlaylists() {
+  if (!$("playlistContainer")) return;
   $("playlistContainer").innerHTML = Object.keys(playlists).map(n => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:10px 12px;border-radius:12px;border:1px solid var(--border);"><div onclick="setPlaylistFilter('${n}');switchTab('home',true)" style="cursor:pointer;"><div style="font-weight:700;font-size:14px;">🎵 ${n}</div><div style="font-size:11px;color:var(--muted);">${(playlists[n] || []).length} songs</div></div><button class="tool-chip on" onclick="downloadPlaylistOffline('${n}')">⬇️ Offline All</button></div>`).join("");
 }
 async function downloadPlaylistOffline(pl) {
@@ -1901,6 +1975,7 @@ async function downloadPlaylistOffline(pl) {
 }
 
 function scanDuplicates() {
+  if (!$("duplicateResults")) return;
   const seen = new Map(), dupes = [];
   allSongs.forEach(s => { const k = cleanSongDisplayName(s.fileName || s.name).toLowerCase().replace(/[^a-z0-9]/g, ""); seen.has(k) ? dupes.push({ a: seen.get(k), b: s }) : seen.set(k, s); });
   $("duplicateResults").innerHTML = !dupes.length ? `<div style="color:var(--accent);font-size:13px;">✅ No duplicates!</div>` :
@@ -1921,17 +1996,18 @@ async function autoRenameMessySongs() {
 
 /* ================= BOOT & RESUME ================= */
 (async function init() {
-  sync8DInputsUI();
-  renderRepoChips(); renderSongList();
-  if (Array.isArray(window.__pendingExternalMedia)) {
-    const q = window.__pendingExternalMedia;
-    window.__pendingExternalMedia = null;
-    window.playExternalStream(q[0], q[1], q[2]);
-  }
-  await discoverSongRepos(false);
-  await syncAllRepositories();
   try {
-    if (!window.isVideoMode && !activeMedia.src) {
+    sync8DInputsUI();
+    renderRepoChips();
+    renderSongList();
+    if (Array.isArray(window.__pendingExternalMedia)) {
+      const q = window.__pendingExternalMedia;
+      window.__pendingExternalMedia = null;
+      window.playExternalStream(q[0], q[1], q[2]);
+    }
+    await discoverSongRepos(false);
+    await syncAllRepositories();
+    if (!window.isVideoMode && (!activeMedia || !activeMedia.src)) {
       const saved = JSON.parse(localStorage.getItem("vibe_resume_state") || "null");
       if (saved?.id) {
         const idx = allSongs.findIndex(s => s.id.toLowerCase() === saved.id.toLowerCase());
@@ -1940,12 +2016,17 @@ async function autoRenameMessySongs() {
           const s = allSongs[idx], det = getSongDetails(s);
           const title = (det && det.songName) ? det.songName : cleanSongDisplayName(s.fileName || s.name);
           applyDynamicSongColor(title + s.id);
-          $("songTitle").textContent = title; $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
+          if ($("songTitle")) $("songTitle").textContent = title;
+          if ($("songSub")) $("songSub").textContent = `Resume from ${formatTime(saved.time)} • ${s.repo}`;
           updatePlayingSongLycBadge(s);
-          $("miniPlayerTitle").textContent = title; $("miniPlayerSub").textContent = s.repo;
+          if ($("miniPlayerTitle")) $("miniPlayerTitle").textContent = title;
+          if ($("miniPlayerSub")) $("miniPlayerSub").textContent = s.repo;
           notifyNativePlaybackState(false);
-          activeMedia = s.isVideo ? videoEl : audioEl; activeMedia.src = s.url;
-          activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
+          activeMedia = s.isVideo ? videoEl : audioEl;
+          if (activeMedia) {
+            activeMedia.src = s.url;
+            activeMedia.onloadedmetadata = () => { if (saved.time < activeMedia.duration) activeMedia.currentTime = saved.time; updateTimeUI(); fetchAutoLyrics(title, activeMedia.duration || 0, s); };
+          }
           renderSongList(); updateBottomMiniPlayer();
         }
       }
