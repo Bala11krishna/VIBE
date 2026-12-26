@@ -405,6 +405,7 @@ function on8DSpeedInput(raw) {
 
 function ensureAudioBoost(el, allowCapture = true) {
   if (!allowCapture || el === videoEl) return;
+  if (el && el.src && el.src.includes("127.0.0.1")) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -1533,6 +1534,10 @@ async function playAtIndex(idx, startSec = 0) {
   if ($("miniPlayerSub")) $("miniPlayerSub").textContent = sub;
   notifyNativePlaybackState(true);
 
+  if (!s.isVideo && audioEl) {
+    try { audioEl.crossOrigin = "anonymous"; } catch (e) {}
+  }
+
   let url = s.url;
   try { const hit = await (await caches.open("vibe-offline-v1")).match(s.url); if (hit) url = URL.createObjectURL(await hit.blob()); } catch (e) {}
   setupMediaMode(s.isVideo, url, title, startSec, s, !s.isVideo);
@@ -1630,6 +1635,9 @@ window.playExternalStream = function(url, name, mime) {
   if ($("miniPlayerTitle")) $("miniPlayerTitle").textContent = title;
   if ($("miniPlayerSub")) $("miniPlayerSub").textContent = "File Manager";
   notifyNativePlaybackState(true);
+  if (!isVid && audioEl) {
+    try { audioEl.removeAttribute("crossorigin"); audioEl.crossOrigin = null; } catch (e) {}
+  }
   setupMediaMode(isVid, url, title, 0, { name: title, fileName: name || title, repo: "Local Phone" }, false, false);
   if (isVid) {
     videoEl.muted = false;
